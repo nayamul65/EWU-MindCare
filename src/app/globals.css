@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --mindcare-navy: #173D78;
+  --mindcare-blue: #2457A6;
+  --mindcare-soft: #E8F0FC;
+  --mindcare-soft-hover: #D8E5F8;
+  --mindcare-bg: #F4F7FC;
+  --mindcare-surface: #FFFFFF;
+  --mindcare-text: #263449;
+  --mindcare-muted: #62738C;
+  --mindcare-border: #D7E1EF;
+  --font-inter: "Inter", system-ui, -apple-system, sans-serif;
+  --font-manrope: "Manrope", "Inter", system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--mindcare-bg);
+    color: var(--mindcare-text);
+  }
+
+  body {
+    font-family: var(--font-inter);
+    background-color: var(--mindcare-bg);
+    color: var(--mindcare-text);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-manrope);
+    color: var(--mindcare-text);
+    letter-spacing: -0.015em;
+  }
+}
+
+@layer components {
+  .mc-container {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .mc-card {
+    @apply rounded-[12px] border border-[#D7E1EF] bg-white shadow-card;
+  }
+
+  .mc-input {
+    @apply w-full rounded-[10px] border border-[#D7E1EF] bg-white px-3.5 py-2.5 text-sm text-[#263449] placeholder:text-[#62738C]/75 transition-colors focus:border-[#2457A6] focus:outline-none focus:ring-2 focus:ring-[#E8F0FC] disabled:cursor-not-allowed disabled:bg-[#F4F7FC] disabled:text-[#62738C];
+  }
+
+  .mc-label {
+    @apply mb-1.5 block text-sm font-medium text-[#263449];
+  }
+}

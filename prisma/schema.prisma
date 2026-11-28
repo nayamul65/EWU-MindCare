@@ -1,0 +1,278 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  passwordHash        String
+  fullName            String
+  role                String               @default("STUDENT") // STUDENT | COUNSELOR | ADMIN
+  isActive            Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  studentProfile      StudentProfile?
+  counselorProfile    CounselorProfile?
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  notifications       Notification[]
+  activityLogs        ActivityLog[]
+  sentMessages        Message[]
+  generatedReports    Report[]
+
+  @@index([role, isActive])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  userId    String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model StudentProfile {
+  id                       String   @id @default(cuid())
+  userId                   String   @unique
+  studentIdNumber          String   @unique
+  department               String?
+  semester                 String?
+  phone                    String?
+  emergencyContactName     String?
+  emergencyContactRelation String?
+  preferredLanguage        String   @default("English")
+  emailNotifications       Boolean  @default(true)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  appointments       Appointment[]
+  counselingRequests CounselingRequest[]
+  reviews            Review[]
+}
+
+model CounselorProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  title           String
+  specialization  String
+  bio             String
+  qualifications  String?
+  languages       String   @default("English, Bangla")
+  yearsExperience Int      @default(3)
+  avatarUrl       String?
+  officeLocation  String?
+  isAcceptingNew  Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  availabilitySlots  AvailabilitySlot[]
+  appointments       Appointment[]
+  counselingRequests CounselingRequest[]
+  reviews            Review[]
+}
+
+model AvailabilitySlot {
+  id          String   @id @default(cuid())
+  counselorId String
+  startTime   DateTime
+  endTime     DateTime
+  mode        String   @default("EITHER") // IN_PERSON | ONLINE | EITHER
+  isBooked    Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  counselor   CounselorProfile @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+  appointment Appointment?
+
+  @@unique([counselorId, startTime, endTime])
+  @@index([counselorId, startTime, isBooked, isActive])
+}
+
+model CounselingRequest {
+  id                 String   @id @default(cuid())
+  // For anonymous requests, studentId MUST remain NULL in the database to guarantee zero identity linkage.
+  studentId          String?
+  counselorId        String?
+  isAnonymous        Boolean  @default(false)
+  anonymousCaseCode  String?  @unique
+  anonymousTokenHash String?
+  topic              String
+  urgency            String   @default("ROUTINE") // ROUTINE | MODERATE | PRIORITY
+  preferredMode      String   @default("ONLINE") // IN_PERSON | ONLINE
+  description        String
+  status             String   @default("PENDING") // PENDING | IN_REVIEW | ACCEPTED | REJECTED | CLOSED
+  rejectionReason    String?
+  counselorNotes     String?
+  requestedSlotId    String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  student     StudentProfile?   @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  counselor   CounselorProfile? @relation(fields: [counselorId], references: [id], onDelete: SetNull)
+  appointment Appointment?
+  messages    Message[]
+
+  @@index([studentId, status])
+  @@index([counselorId, status])
+  @@index([isAnonymous, status])
+}
+
+model Appointment {
+  id                        String    @id @default(cuid())
+  studentId                 String
+  counselorId               String
+  slotId                    String?   @unique
+  requestId                 String?   @unique
+  scheduledStart            DateTime
+  scheduledEnd              DateTime
+  mode                      String    @default("IN_PERSON") // IN_PERSON | ONLINE
+  status                    String    @default("PENDING") // PENDING | CONFIRMED | RESCHEDULE_REQUESTED | COMPLETED | CANCELLED | REJECTED
+  reason                    String
+  cancellationReason        String?
+  rejectionReason           String?
+  rescheduleRequestedSlotId String?
+  rescheduleReason          String?
+  completedAt               DateTime?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  student   StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  counselor CounselorProfile   @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+  slot      AvailabilitySlot?  @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  request   CounselingRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  messages  Message[]
+  review    Review?
+
+  @@index([studentId, scheduledStart])
+  @@index([counselorId, scheduledStart])
+  @@index([status])
+}
+
+model Message {
+  id                  String   @id @default(cuid())
+  appointmentId       String?
+  counselingRequestId String?
+  // NULL for anonymous student messages so no database foreign key ties back to User.
+  senderId            String?
+  senderRole          String   // STUDENT | COUNSELOR | ANONYMOUS_STUDENT
+  body                String
+  isRead              Boolean  @default(false)
+  createdAt           DateTime @default(now())
+
+  appointment       Appointment?       @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  counselingRequest CounselingRequest? @relation(fields: [counselingRequestId], references: [id], onDelete: Cascade)
+  sender            User?              @relation(fields: [senderId], references: [id], onDelete: SetNull)
+
+  @@index([appointmentId, createdAt])
+  @@index([counselingRequestId, createdAt])
+}
+
+model Review {
+  id                 String   @id @default(cuid())
+  appointmentId      String   @unique
+  studentId          String
+  counselorId        String
+  rating             Int
+  comment            String
+  isAnonymousDisplay Boolean  @default(false)
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  appointment Appointment      @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  student     StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  counselor   CounselorProfile @relation(fields: [counselorId], references: [id], onDelete: Cascade)
+
+  @@index([counselorId])
+  @@index([studentId])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      String   @default("INFO") // APPOINTMENT | REQUEST | MESSAGE | SYSTEM
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model ActivityLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorRole  String
+  action     String
+  entityType String
+  entityId   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model SchedulingRule {
+  id                          String   @id @default("default")
+  defaultDurationMinutes      Int      @default(50)
+  minAdvanceBookingHours      Int      @default(2)
+  cancellationCutoffHours     Int      @default(4)
+  maxActiveBookingsPerStudent Int      @default(3)
+  allowAnonymousRequests      Boolean  @default(true)
+  allowSameDayBooking         Boolean  @default(true)
+  supportOfficeName           String   @default("EWU MindCare Counseling Office (Configurable)")
+  supportOfficeLocation       String   @default("Configured by EWU Administration")
+  supportContactEmail         String   @default("Configured by EWU Administration")
+  supportHours                String   @default("Sunday - Thursday, 9:00 AM - 5:00 PM (Configurable)")
+  emergencyNotice             String   @default("EWU MindCare is not an emergency crisis service or a substitute for professional medical diagnosis. If you or someone else is in immediate danger, contact local emergency services or campus security directly.")
+  emergencyContactLabel       String   @default("Verified Campus Security / Local Emergency Services (Configure in Admin Settings)")
+  updatedAt                   DateTime @updatedAt
+}
+
+model Report {
+  id             String    @id @default(cuid())
+  generatedById  String
+  title          String
+  reportType     String    // OVERVIEW_SUMMARY | COUNSELOR_ACTIVITY | BOOKING_TRENDS
+  format         String    // PDF | CSV
+  dateRangeStart DateTime?
+  dateRangeEnd   DateTime?
+  summaryJson    String
+  createdAt      DateTime  @default(now())
+
+  generatedBy User @relation(fields: [generatedById], references: [id], onDelete: Cascade)
+
+  @@index([createdAt])
+}
