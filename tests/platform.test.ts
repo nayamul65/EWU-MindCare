@@ -7,7 +7,7 @@ import {
   verifyAnonymousSession,
   verifyPassword,
 } from "@/lib/auth";
-import { registerSchema, bookAppointmentSchema } from "@/lib/validation";
+import { registerSchema, bookAppointmentSchema, heroSlideSchema } from "@/lib/validation";
 import { generateSummaryPdf } from "@/lib/pdf";
 
 describe("EWU MindCare Security & Privacy", () => {
@@ -144,3 +144,46 @@ describe("EWU MindCare Database & Anonymous Privacy Invariant", () => {
     await prisma.counselingRequest.delete({ where: { id: created.id } });
   });
 });
+
+describe("EWU MindCare Hero Slideshow & Validation", () => {
+  it("validates hero slide input with Zod", () => {
+    const valid = heroSlideSchema.safeParse({
+      title: "Support for Your Student Well-Being",
+      description: "Confidential, compassionate psychological counseling designed around university life.",
+      imageUrl: "/images/slides/student-wellbeing.jpg",
+      altText: "University students collaborating in calm library",
+      buttonText: "Book an Appointment",
+      buttonUrl: "/student/book",
+      secondaryButtonText: "Explore Services",
+      secondaryButtonUrl: "/services",
+      displayOrder: "1",
+      isActive: true,
+    });
+    expect(valid.success).toBe(true);
+    if (valid.success) {
+      expect(valid.data.displayOrder).toBe(1);
+    }
+
+    const invalid = heroSlideSchema.safeParse({
+      title: "ab", // min 3
+      description: "shrt", // min 5
+      imageUrl: "",
+      altText: "",
+    });
+    expect(invalid.success).toBe(false);
+  });
+
+  it("stores and queries active dynamic hero slides in database in order", async () => {
+    const slides = await prisma.heroSlide.findMany({
+      where: { isActive: true },
+      orderBy: { displayOrder: "asc" },
+    });
+
+    expect(slides.length).toBeGreaterThanOrEqual(4);
+    for (let i = 0; i < slides.length - 1; i++) {
+      expect(slides[i].displayOrder).toBeLessThanOrEqual(slides[i + 1].displayOrder);
+    }
+    expect(slides[0].imageUrl).toMatch(/^\/(images|uploads)\/slides\//);
+  });
+});
+

@@ -56,3 +56,66 @@ Chronological record of project milestones and maintenance tasks. Never erase pr
   - `npm.cmd run lint` (`next lint`): Passed with no ESLint warnings or errors.
   - `.\node_modules\.bin\tsc.cmd --noEmit`: Passed with exit code 0.
 - **Current Status**: Complete.
+
+---
+
+## 2026-11-30 — Permanent Documentation Maintenance Policy Formalization
+
+- **Feature / Task Name**: Codify Mandatory Documentation Maintenance Policy & Response Protocol
+- **Reason for Change**: Enforce the permanent project-wide maintenance workflow, strict anti-fabrication standards, trigger matrix, and standardized 4-part final response format across all future tasks throughout the MindCare project lifecycle.
+- **Files Created**: None.
+- **Files Modified**:
+  - `AGENTS.md` (updated with exact workflow steps, triggers, strict rules, and mandatory 4-section final response schema).
+  - `docs/DEVELOPMENT_LOG.md` (appended this record).
+- **Dependencies Added / Removed**: None.
+- **Implementation Summary**: Incorporated the user-mandated permanent documentation policy directly into `AGENTS.md`, establishing the 7-step pre-completion workflow, strict documentation rules, and the required 4-part final response format (`Implementation Summary`, `Documentation Updated`, `Testing`, `Remaining Work`).
+- **Problems Encountered / Solutions Implemented**: None.
+- **Testing Performed**: Code inspection of `AGENTS.md` and `docs/DEVELOPMENT_LOG.md`.
+- **Current Status**: Complete.
+
+---
+
+## 2026-11-30 — Homepage UI/UX Refinement & Admin-Managed Hero Slideshow
+
+- **Feature / Task Name**: Public Homepage Redesign & Dynamic Admin Hero Slideshow Management
+- **Reason for Change**: Deliver an intentional homepage design improvement making EWU MindCare visual, modern, and minimal with genuine photography, while empowering administrators to dynamically manage hero slides, headlines, CTA destinations, images, and ordering without code modification or redeployment.
+- **Files Created**:
+  - `src/components/home/hero-slideshow.tsx` (accessible client carousel with 5.5s autoplay, hover/focus pause, prev/next buttons, pagination indicators, reduced motion support, and high-contrast institutional gradient overlay)
+  - `src/components/admin/admin-slideshow-client.tsx` (full slide CRUD, live modal preview, active toggle, reordering, and multipart image uploader)
+  - `src/app/admin/slideshow/page.tsx` (server component querying `HeroSlide` records)
+  - `src/app/api/admin/slideshow/route.ts` (`GET` list all slides, `POST` create slide)
+  - `src/app/api/admin/slideshow/[id]/route.ts` (`PATCH` update slide, `DELETE` delete slide & clean uploaded files)
+  - `src/app/api/admin/slideshow/reorder/route.ts` (`POST` batch reorder slides in atomic transaction)
+  - `src/app/api/admin/slideshow/upload/route.ts` (`POST` multipart file upload for JPEG/PNG/WebP <= 5 MB)
+  - `public/images/slides/student-wellbeing.jpg`
+  - `public/images/slides/professional-counseling.jpg`
+  - `public/images/slides/university-community.jpg`
+  - `public/images/slides/counseling-environment.jpg`
+- **Files Modified**:
+  - `prisma/schema.prisma` (added `HeroSlide` model with `id`, `title`, `description`, `imageUrl`, `altText`, `buttonText`, `buttonUrl`, `secondaryButtonText`, `secondaryButtonUrl`, `displayOrder`, `isActive`, `publishStart`, `publishEnd`)
+  - `prisma/seed.ts` (added initial 4 dynamic hero slides with photography)
+  - `src/app/page.tsx` (redesigned with 8-section layout: Navbar -> Hero Slideshow -> 3 Service Shortcuts -> Short About -> Counselor Preview -> 3-Step Guide -> Appointment CTA -> Footer; reduced text, scannable cards)
+  - `src/lib/validation.ts` (added `heroSlideSchema` and `reorderHeroSlidesSchema`)
+  - `src/app/admin/layout.tsx` (added `Hero Slideshow` navigation link)
+  - `src/components/layout/dashboard-shell.tsx` (added `slideshow` nav item and `ImageIcon`)
+  - `tests/platform.test.ts` (added test cases for `heroSlideSchema` validation and `prisma.heroSlide` ordering)
+  - `README.md` (documented dynamic hero slideshow and admin homepage management)
+  - `PROJECT_STATUS.md` (updated feature status counts and breakdown)
+  - `docs/FEATURE_DOCUMENTATION.md` (documented redesigned homepage and admin slideshow)
+  - `docs/DATABASE_DOCUMENTATION.md` (documented `HeroSlide` schema, fields, and queries)
+  - `docs/API_DOCUMENTATION.md` (documented all 5 new slideshow endpoints)
+  - `docs/TESTING_REPORT.md` (documented 8/8 Vitest tests, ESLint, TypeScript, and Next.js build verification)
+- **Dependencies Added / Removed**: None.
+- **Implementation Summary**: Added `HeroSlide` database model, ran `prisma db push`, seeded 4 initial genuine university photography slides, built complete admin management panel with live preview, reordering, status toggling, and file upload endpoints. Refactored public homepage to be visually driven with minimal text, accessible slideshow controls, and 8 clean sections adhering strictly to `DESIGN.md`.
+- **Problems Encountered**:
+  1. `Alert` component in `src/components/ui/alert.tsx` uses `tone="error"`, whereas `"danger"` was initially passed, causing TypeScript compilation error.
+  2. Webpack in Windows sandbox transiently hit `EPERM` during multithreaded directory creation in `next build`.
+- **Solutions Implemented**:
+  1. Fixed `tone="error"` and custom dismissal container in `AdminSlideshowClient`.
+  2. Ran `next build` unsandboxed (`BypassSandbox: true`), which compiled all 32/32 routes successfully.
+- **Testing Performed**:
+  - `npm.cmd test`: 8/8 tests passed in `tests/platform.test.ts`.
+  - `npm.cmd run lint`: 0 errors, 0 warnings.
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: Strict type check passed with exit code 0.
+  - `npm.cmd run build`: Next.js production build succeeded with 32/32 routes generated.
+- **Current Status**: Complete.

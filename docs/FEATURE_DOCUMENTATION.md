@@ -6,12 +6,20 @@ This document details every feature observed in the EWU MindCare codebase, disti
 
 ## 1. Public Website & Counselor Directory
 
-- **Purpose**: Introduce EWU MindCare, counseling services, active counselors, configurable campus/emergency contact details, and confidentiality boundaries without requiring login.
+- **Purpose**: Introduce EWU MindCare through a visual, modern, photography-led homepage, counseling services, active counselors, configurable campus/emergency contact details, and confidentiality boundaries without requiring login.
 - **User Roles**: Unauthenticated visitors and signed-in users (header adapts between `Login` and `Dashboard`).
-- **Workflow**: Visit `/`, `/about`, `/services`, `/counselors`, `/contact`, or `/privacy`.
+- **Workflow & Section Order**:
+  1. **Navbar** (`PublicNavbar` with authentication awareness).
+  2. **Hero Image Slideshow** (`HeroSlideshow`): Dynamic photography carousel with 5.5s autoplay, hover/focus pause, previous/next controls, pagination indicators, reduced-motion support, high-contrast overlay, short headline, supporting sentence, primary CTA ("Book an Appointment"), and optional secondary CTA ("Explore Services").
+  3. **Three Quick-Access Service Shortcuts**: Clean visual cards for Individual Counseling, Anonymous Support, and Academic/Stress Support.
+  4. **Short About MindCare Section**: Concise university counseling mission overview with link to `/about`.
+  5. **Counselor Preview**: Live preview of active campus counselors from SQLite with specializations, next open slot, and quick schedule button.
+  6. **Three-Step How It Works**: (01 Choose Pathway, 02 Pick a Confidential Slot, 03 Connect With Your Counselor).
+  7. **Strong Appointment CTA**: Navy banner with primary booking CTA, services button, and emergency hotline link.
+  8. **Footer** (`PublicFooter` with dynamic `SchedulingRule` hours, contacts, and emergency notice).
 - **Implementation**:
-  - Frontend: `src/app/page.tsx`, `src/app/about/page.tsx`, `src/app/services/page.tsx`, `src/app/counselors/page.tsx`, `src/app/contact/page.tsx`, `src/app/privacy/page.tsx`, `src/components/layout/public-navbar.tsx`, `src/components/layout/public-footer.tsx`.
-  - Backend / DB: Server Components (`dynamic = "force-dynamic"`) query `CounselorProfile` (`user.isActive = true`), upcoming unbooked `AvailabilitySlot` records, `Review` ratings, and `SchedulingRule` (`"default"`).
+  - Frontend: `src/app/page.tsx`, `src/components/home/hero-slideshow.tsx`, `src/app/about/page.tsx`, `src/app/services/page.tsx`, `src/app/counselors/page.tsx`, `src/app/contact/page.tsx`, `src/app/privacy/page.tsx`, `src/components/layout/public-navbar.tsx`, `src/components/layout/public-footer.tsx`.
+  - Backend / DB: Server Component (`dynamic = "force-dynamic"`) queries active `HeroSlide` records (with publication date window filters), `CounselorProfile` (`user.isActive = true`), upcoming unbooked `AvailabilitySlot` records, and `SchedulingRule` (`"default"`).
 - **Status**: **Implemented**.
 
 ---
@@ -127,4 +135,23 @@ This document details every feature observed in the EWU MindCare codebase, disti
   - **Appointments (`/admin/appointments`)**: `AdminAppointmentsClient` + `GET /api/admin/appointments` (date/counselor/status filters, overlap conflict detection, excludes confidential reasons/messages).
   - **Scheduling Rules (`/admin/rules`)**: `AdminRulesClient` + `GET/PATCH /api/admin/rules` (booking policies, anonymous toggle, public office/contact/emergency configuration, future slot conflict monitor).
   - **Reports & Exports (`/admin/reports`)**: `AdminReportsClient` + `GET/POST /api/admin/reports` + `src/lib/pdf.ts` (date range filter, live metrics, PDF via `pdf-lib`, CSV via `csvEscape`, persists `Report` export history).
+- **Status**: **Implemented**.
+
+---
+
+## 11. Admin Hero Slideshow Management (`/admin/slideshow`)
+
+- **Purpose**: Provide platform administrators with dynamic control over the public homepage hero slideshow without requiring code changes or redeployments.
+- **User Roles**: `ADMIN`.
+- **Admin Capabilities**:
+  1. **Upload Images**: Multipart upload endpoint (`POST /api/admin/slideshow/upload`) validating JPEG/PNG/WebP formats and <= 5 MB file size; saves to `public/uploads/slides/<filename>`.
+  2. **Add & Edit Slides**: Create or update slide headlines, short descriptions, image URLs, accessibility alt text, primary CTA button text/destination, and optional secondary CTA button text/destination.
+  3. **Order Management**: Move slides up/down with automatic batch reordering via atomic transaction (`POST /api/admin/slideshow/reorder`).
+  4. **Active/Inactive Toggle**: Instantly publish or unpublish any slide from the public homepage (`PATCH action`).
+  5. **Live Modal Preview**: Inspect full responsive presentation of a slide with gradient overlay and buttons before publishing.
+  6. **Publication Scheduling**: Configure optional `publishStart` and `publishEnd` timestamps.
+  7. **Delete Slides**: Remove slide records and clean up associated uploaded files from disk.
+- **Implementation**:
+  - Frontend: `src/app/admin/slideshow/page.tsx`, `src/components/admin/admin-slideshow-client.tsx`, `src/components/layout/dashboard-shell.tsx` (icon and nav integration).
+  - Backend & DB: `src/app/api/admin/slideshow/route.ts`, `src/app/api/admin/slideshow/[id]/route.ts`, `src/app/api/admin/slideshow/reorder/route.ts`, `src/app/api/admin/slideshow/upload/route.ts`, `prisma.heroSlide` model.
 - **Status**: **Implemented**.

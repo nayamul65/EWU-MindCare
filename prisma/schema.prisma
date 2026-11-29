@@ -276,3 +276,23 @@ model Report {
 
   @@index([createdAt])
 }
+
+model HeroSlide {
+  id                  String    @id @default(cuid())
+  title               String
+  description         String
+  imageUrl            String
+  altText             String
+  buttonText          String    @default("Book an Appointment")
+  buttonUrl           String    @default("/student/book")
+  secondaryButtonText String?   @default("Explore Services")
+  secondaryButtonUrl  String?   @default("/services")
+  displayOrder        Int       @default(0)
+  isActive            Boolean   @default(true)
+  publishStart        DateTime?
+  publishEnd          DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  @@index([isActive, displayOrder])
+}

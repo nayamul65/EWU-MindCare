@@ -19,13 +19,13 @@
 
 | Module | `COMPLETED` | `PARTIALLY COMPLETED` | `IN PROGRESS` | `NOT STARTED` | `BLOCKED` | Module Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| Public Website & Directory | 2 | 0 | 0 | 0 | 0 | `COMPLETED` |
+| Public Website & Directory | 3 | 0 | 0 | 0 | 0 | `COMPLETED` |
 | Authentication & Security | 3 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
 | Student Portal | 3 | 3 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
 | Counselor Portal | 2 | 3 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
-| Admin Portal & Reporting | 5 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
+| Admin Portal & Reporting | 6 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
 | Infrastructure, Comms & QA | 0 | 1 | 0 | 3 | 0 | `PARTIALLY COMPLETED` |
-| **Total** | **15** | **9** | **0** | **5** | **0** | **`PARTIALLY COMPLETED`** |
+| **Total** | **17** | **9** | **0** | **5** | **0** | **`PARTIALLY COMPLETED`** |
 
 ---
 
@@ -35,8 +35,9 @@
 
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
-| Public Pages (`/`, `/about`, `/services`, `/contact`, `/privacy`) | `COMPLETED` | Server Components (`dynamic = "force-dynamic"`) backed by live `SchedulingRule` and `CounselorProfile` queries. |
+| Public Pages (`/about`, `/services`, `/contact`, `/privacy`) | `COMPLETED` | Server Components (`dynamic = "force-dynamic"`) backed by live `SchedulingRule` and `CounselorProfile` queries. |
 | Live Counselor Directory (`/counselors`) | `COMPLETED` | Displays active counselors, specializations, full-review average ratings, and upcoming unbooked slots from SQLite. |
+| Visual Homepage & Dynamic Hero Slideshow (`/`, `HeroSlideshow`) | `COMPLETED` | High-contrast photography carousel (5.5s autoplay, hover/focus pause, prev/next, pagination, reduced-motion), 3 service shortcuts, short About, counselor preview, 3-step guide, and appointment CTA. Fetches active `HeroSlide` records from SQLite. |
 
 ### 2.2 Authentication & Security
 
@@ -81,6 +82,7 @@
 | Counselor Provisioning & Governance (`/admin/counselors`, `/api/admin/counselors`) | `COMPLETED` | Create counselor (`adminCreateCounselorSchema`), edit profile, and activate/deactivate with session revocation. |
 | Confidentiality-Preserving Appointment Monitoring (`/admin/appointments`) | `COMPLETED` | Date/counselor/status filters + active overlap conflict detection; excludes confidential `reason` and `messages`. |
 | Scheduling Rules & Campus Contact Settings (`/admin/rules`) | `COMPLETED` | Updates singleton `SchedulingRule` (`"default"`) and surfaces future overlapping slot conflicts. |
+| Hero Slideshow Management (`/admin/slideshow`) | `COMPLETED` | Upload images (<=5MB JPEG/PNG/WebP), create/edit slides, live modal preview, active/inactive toggle, atomic drag/reorder transaction, and publication scheduling. |
 | Operational Reports & PDF/CSV Export (`/admin/reports`, `src/lib/pdf.ts`) | `PARTIALLY COMPLETED` | Live metrics, A4 PDF (`pdf-lib`, tested in `tests/platform.test.ts`), CSV (`csvEscape`), and `Report` history work, but `reportType` does not vary payload and CSV omits `monthlyTrends`. |
 | Admin Account Provisioning UI | `NOT STARTED` | Admins are provisioned solely via `prisma/seed.ts`. |
 
@@ -88,7 +90,7 @@
 
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
-| Automated Testing (`tests/platform.test.ts`, ESLint, `tsc`) | `PARTIALLY COMPLETED` | 6 Vitest unit/DB tests, `next lint`, and `tsc --noEmit` pass; **no** API HTTP integration tests or browser E2E tests exist, and `next build` has not been verified yet. |
+| Automated Testing & Production Build | `COMPLETED` | 8 Vitest unit/DB tests, `next lint`, `tsc --noEmit`, and `next build` pass cleanly (32/32 routes compiled, 0 errors). E2E browser tests remain future work. |
 | Outbound Email / SMTP Service | `NOT STARTED` | No email client or SMTP integration installed in `package.json`. |
 | Real-Time Messaging (WebSockets / SSE) & Video Calling | `NOT STARTED` | Messaging uses manual/action-triggered HTTP fetches; `"ONLINE"` mode is scheduling metadata only. |
 | Versioned Database Migrations (`prisma/migrations/`) | `NOT STARTED` | Currently uses `prisma db push` against SQLite (`prisma/dev.db`). |

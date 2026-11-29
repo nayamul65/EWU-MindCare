@@ -271,3 +271,31 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
   - `POST` (`{ format: "PDF"|"CSV", reportType, startDate?, endDate? }`): Saves a `Report` audit record, logs `REPORT_EXPORTED`, and returns a downloadable `application/pdf` (`pdf-lib`) or `text/csv` file attachment.
 - **Auth / Role**: `ADMIN`.
 - **Responses**: `200 OK` (JSON on GET, binary PDF/CSV download on POST) | `401`.
+
+### `GET / POST /api/admin/slideshow`
+- **File**: `src/app/api/admin/slideshow/route.ts`
+- **Purpose**:
+  - `GET`: Returns all hero slides ordered by `displayOrder asc, createdAt desc`.
+  - `POST` (`heroSlideSchema`): Creates a new `HeroSlide` with title, description, image, alt text, CTA buttons, and optional publication date window. Logs `HERO_SLIDE_CREATED`.
+- **Auth / Role**: `ADMIN`.
+- **Responses**: `200 OK`: `{ slides }` on GET; `201 Created`: `{ success: true, slide }` on POST | `400` | `401` | `500`.
+
+### `PATCH / DELETE /api/admin/slideshow/[id]`
+- **File**: `src/app/api/admin/slideshow/[id]/route.ts`
+- **Purpose**:
+  - `PATCH` (`heroSlideSchema.partial()`): Updates slide title, description, image, buttons, status (`isActive`), order, or publication dates. Logs `HERO_SLIDE_UPDATED`.
+  - `DELETE`: Deletes `HeroSlide` by ID and safely removes uploaded disk file if located in `/uploads/slides/`. Logs `HERO_SLIDE_DELETED`.
+- **Auth / Role**: `ADMIN`.
+- **Responses**: `200 OK`: `{ success: true, slide }` / `{ success: true, message }` | `400` | `401` | `404` | `500`.
+
+### `POST /api/admin/slideshow/reorder`
+- **File**: `src/app/api/admin/slideshow/reorder/route.ts`
+- **Purpose**: Accepts `{ slideIds: string[] }` and batch-updates `displayOrder` in an atomic Prisma transaction (`displayOrder = index + 1`). Logs `HERO_SLIDES_REORDERED`.
+- **Auth / Role**: `ADMIN`.
+- **Responses**: `200 OK`: `{ success: true, slides }` | `400` | `401` | `500`.
+
+### `POST /api/admin/slideshow/upload`
+- **File**: `src/app/api/admin/slideshow/upload/route.ts`
+- **Purpose**: Accepts multipart `FormData` with `file`, validates MIME type (`image/jpeg`, `image/png`, `image/webp`) and size (max 5 MB), writes the file to `public/uploads/slides/<filename>`, and logs `SLIDE_IMAGE_UPLOADED`.
+- **Auth / Role**: `ADMIN`.
+- **Responses**: `200 OK`: `{ success: true, imageUrl, filename, size }` | `400` | `401` | `500`.

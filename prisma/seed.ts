@@ -394,6 +394,68 @@ async function main() {
     }
   }
 
+  // 7. Seed Initial Dynamic Hero Slideshow Content
+  const heroSlideCount = await prisma.heroSlide.count();
+  if (heroSlideCount === 0) {
+    console.log("Seeding initial dynamic hero slides...");
+    await prisma.heroSlide.createMany({
+      data: [
+        {
+          title: "Support for Your Student Well-Being",
+          description:
+            "Confidential, compassionate psychological counseling designed around university life and personal growth.",
+          imageUrl: "/images/slides/student-wellbeing.jpg",
+          altText: "East West University students collaborating and smiling on campus in a calm setting",
+          buttonText: "Book an Appointment",
+          buttonUrl: "/student/book",
+          secondaryButtonText: "Explore Services",
+          secondaryButtonUrl: "/services",
+          displayOrder: 1,
+          isActive: true,
+        },
+        {
+          title: "Dedicated, Qualified Campus Counselors",
+          description:
+            "Connect one-on-one with professional mental health practitioners in a private, supportive environment.",
+          imageUrl: "/images/slides/professional-counseling.jpg",
+          altText: "Professional counselor in an empathetic, focused session in a private consultation room",
+          buttonText: "Meet Our Counselors",
+          buttonUrl: "/counselors",
+          secondaryButtonText: "How It Works",
+          secondaryButtonUrl: "#how-it-works",
+          displayOrder: 2,
+          isActive: true,
+        },
+        {
+          title: "A Welcoming Campus Community",
+          description:
+            "Navigating academic stress, transitions, and personal challenges with genuine care and understanding.",
+          imageUrl: "/images/slides/university-community.jpg",
+          altText: "University students walking together on university campus grounds",
+          buttonText: "Book an Appointment",
+          buttonUrl: "/student/book",
+          secondaryButtonText: "Anonymous Support",
+          secondaryButtonUrl: "/student/anonymous",
+          displayOrder: 3,
+          isActive: true,
+        },
+        {
+          title: "A Calm, Confidential Space for You",
+          description:
+            "Private in-person and secure online consultations adhering to strict university confidentiality standards.",
+          imageUrl: "/images/slides/counseling-environment.jpg",
+          altText: "Calm, welcoming consultation space with comfortable seating and natural daylight",
+          buttonText: "Schedule a Session",
+          buttonUrl: "/student/book",
+          secondaryButtonText: "Review Privacy Model",
+          secondaryButtonUrl: "/privacy",
+          displayOrder: 4,
+          isActive: true,
+        },
+      ],
+    });
+  }
+
   console.log("Seed completed successfully.");
 }
 

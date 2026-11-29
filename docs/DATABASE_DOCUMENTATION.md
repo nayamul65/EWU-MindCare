@@ -38,6 +38,18 @@ erDiagram
     CounselingRequest ||--o{ Message : "contains"
     Appointment ||--o{ Message : "contains"
     Appointment ||--o| Review : "reviewed in"
+
+    HeroSlide {
+        string id PK
+        string title
+        string description
+        string imageUrl
+        string altText
+        string buttonText
+        string buttonUrl
+        int displayOrder
+        boolean isActive
+    }
 ```
 
 ---
@@ -295,6 +307,29 @@ Audit history of generated administrative PDF/CSV reports.
 
 - **Indexes**: `@@index([createdAt])`
 
+### 3.15 `HeroSlide`
+Dynamic, administrator-managed public homepage slideshow items.
+
+| Field | Type | Attributes / Constraints | Notes |
+| :--- | :--- | :--- | :--- |
+| `id` | `String` | `@id @default(cuid())` | Primary key |
+| `title` | `String` | Required | Slide main headline |
+| `description` | `String` | Required | Short supporting sentence |
+| `imageUrl` | `String` | Required | Static path (`/images/slides/*`) or upload (`/uploads/slides/*`) |
+| `altText` | `String` | Required | Accessibility image description |
+| `buttonText` | `String` | `@default("Book an Appointment")` | Primary CTA button label |
+| `buttonUrl` | `String` | `@default("/student/book")` | Primary CTA destination |
+| `secondaryButtonText` | `String?` | Nullable, `@default("Explore Services")` | Optional secondary CTA label |
+| `secondaryButtonUrl` | `String?` | Nullable, `@default("/services")` | Optional secondary CTA destination |
+| `displayOrder` | `Int` | `@default(0)` | Integer sorting sequence for carousel |
+| `isActive` | `Boolean` | `@default(true)` | Toggle visibility without deleting |
+| `publishStart` | `DateTime?` | Nullable | Optional schedule activation date |
+| `publishEnd` | `DateTime?` | Nullable | Optional schedule expiration date |
+| `createdAt` | `DateTime` | `@default(now())` | Creation timestamp |
+| `updatedAt` | `DateTime` | `@updatedAt` | Auto-updated timestamp |
+
+- **Indexes**: `@@index([isActive, displayOrder])`
+
 ---
 
 ## 4. Key Transactions & Important Queries
@@ -316,3 +351,7 @@ Audit history of generated administrative PDF/CSV reports.
    - Releases old `AvailabilitySlot` (`isBooked = false`), marks new `AvailabilitySlot` (`isBooked = true`), and updates `Appointment` `slotId`, `scheduledStart`, `scheduledEnd`, and `status = "CONFIRMED"` atomically.
 5. **Privacy-Preserving Admin Monitoring (`src/app/api/admin/appointments/route.ts`)**:
    - Explicitly uses `select` to return only schedule timestamps, mode, status, student name/ID, and counselor name, excluding `reason` and `messages`.
+6. **Slideshow Reordering Transaction (`src/app/api/admin/slideshow/reorder/route.ts`)**:
+   - Uses `prisma.$transaction` to batch-update each `HeroSlide.displayOrder` to its new index position in a single atomic database operation.
+7. **Active Slides Query with Time-Window Filtering (`src/app/page.tsx`)**:
+   - Queries `prisma.heroSlide.findMany` with `isActive: true` and publication date window matching current server time (`publishStart <= now && publishEnd >= now` or unset), ordered by `displayOrder asc`.

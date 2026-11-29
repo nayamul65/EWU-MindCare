@@ -17,11 +17,11 @@
 
 ## Main Features
 
-- **Public Website (`/`, `/about`, `/services`, `/counselors`, `/contact`, `/privacy`)**: Live database-backed counselor directory with open slot previews and ratings, service overview, centrally configured campus/emergency contact details, and an explicit confidentiality model.
+- **Public Website (`/`, `/about`, `/services`, `/counselors`, `/contact`, `/privacy`)**: Visually driven, photography-led homepage with a dynamic hero slideshow, live database-backed counselor directory with open slot previews and ratings, 3 quick-access service shortcuts, 3-step guide, centrally configured campus/emergency contact details, and an explicit confidentiality model.
 - **Role-Based Authentication (`/login`, `/register`, `/forgot-password`, `/reset-password`)**: Student-only self-registration, `bcryptjs` password hashing, SHA-256 DB-backed HTTP-only sessions, password reset token workflow, and authenticated password updates.
 - **Student Portal (`/student`)**: Counselor search and slot booking with overlap/rule checks, appointment tracking, cancellation (with cutoff rule) and reschedule requests, genuine unlinked anonymous counseling cases (`ANON-XXXX-XXXX` + one-time passcode), private messaging, session reviews (1–5 stars), and profile settings.
 - **Counselor Portal (`/counselor`)**: Assigned standard & anonymous counseling request queue, appointment confirmation/completion/cancellation/reschedule approval, availability slot management with overlap protection, student & anonymous case messaging, and public profile settings.
-- **Admin Portal (`/admin`)**: Real-time KPIs, live DB status and workload visualizations, `ActivityLog` audit table, student search/edit/deactivation, counselor provisioning/edit/deactivation, confidentiality-preserving appointment monitoring with overlap detection, configurable `SchedulingRule` & emergency contact info, and downloadable **PDF** & **CSV** reports.
+- **Admin Portal (`/admin`)**: Real-time KPIs, dynamic **Hero Slideshow Management** (image upload, ordering, scheduling, live preview), live DB status and workload visualizations, `ActivityLog` audit table, student search/edit/deactivation, counselor provisioning/edit/deactivation, confidentiality-preserving appointment monitoring with overlap detection, configurable `SchedulingRule` & emergency contact info, and downloadable **PDF** & **CSV** reports.
 
 ---
 

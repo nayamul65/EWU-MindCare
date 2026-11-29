@@ -173,3 +173,22 @@ export const schedulingRuleSchema = z.object({
   emergencyNotice: z.string().trim().min(10).max(1000),
   emergencyContactLabel: z.string().trim().min(5).max(200),
 });
+
+export const heroSlideSchema = z.object({
+  title: z.string().trim().min(3, "Title must be at least 3 characters").max(150),
+  description: z.string().trim().min(5, "Description must be at least 5 characters").max(300),
+  imageUrl: z.string().trim().min(3, "Image URL is required").max(300),
+  altText: z.string().trim().min(3, "Alt text is required for accessibility").max(200),
+  buttonText: z.string().trim().min(1, "Button text is required").max(50).default("Book an Appointment"),
+  buttonUrl: z.string().trim().min(1, "Button URL is required").max(200).default("/student/book"),
+  secondaryButtonText: z.string().trim().max(50).optional().nullable().or(z.literal("")),
+  secondaryButtonUrl: z.string().trim().max(200).optional().nullable().or(z.literal("")),
+  displayOrder: z.coerce.number().int().min(0).max(9999).default(0),
+  isActive: z.boolean().default(true),
+  publishStart: z.string().optional().nullable().or(z.literal("")),
+  publishEnd: z.string().optional().nullable().or(z.literal("")),
+});
+
+export const reorderHeroSlidesSchema = z.object({
+  slideIds: z.array(z.string().min(1)),
+});
