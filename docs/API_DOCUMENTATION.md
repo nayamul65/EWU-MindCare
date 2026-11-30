@@ -40,6 +40,7 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
   - `400 Bad Request`: Validation failure.
   - `401 Unauthorized`: Invalid email or password.
   - `403 Forbidden`: Account is deactivated (`isActive = false`).
+  - `429 Too Many Requests`: Rate limit exceeded (IP + email, `Retry-After` header).
 - **Database Operations**: Reads `User`, creates `Session`.
 
 ### `POST /api/auth/logout`
@@ -122,8 +123,8 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
 
 ### `GET /api/student/counselors`
 - **File**: `src/app/api/student/counselors/route.ts`
-- **Purpose**: Lists active counselors, up to 40 future unbooked active `AvailabilitySlot` records meeting `minAdvanceBookingHours`, computed average rating (from up to 10 recent reviews), and `SchedulingRule`.
-- **Auth / Role**: Public/unauthenticated (`GET` has no `requireApiUser` check; exposes only public counselor directory info and slots, though review query fetches `student.user.fullName` internally without returning `reviews` array in response).
+- **Purpose**: Lists active counselors, up to 40 future unbooked active `AvailabilitySlot` records meeting `minAdvanceBookingHours`, full-table `averageRating` and `reviewCount` (via `prisma.review.groupBy`), up to 3 `recentReviews` (respecting `isAnonymousDisplay`), and `SchedulingRule`.
+- **Auth / Role**: Public/unauthenticated (`GET` returns public counselor directory info and open slots).
 - **Responses**: `200 OK`: `{ counselors, rules }`.
 
 ### `GET /api/student/appointments`
@@ -147,7 +148,7 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
 - **Request Body**:
   - Cancel (`cancelAppointmentSchema`): `{ "action": "cancel", "reason": "string (5-500)" }`
   - Reschedule (`rescheduleAppointmentSchema`): `{ "action": "reschedule", "newSlotId": "string", "reason": "string (5-500)" }`
-- **Enforced Rules**: Cancel enforces `cancellationCutoffHours` when `status === "CONFIRMED"`, frees `AvailabilitySlot` (`isBooked = false`), closes linked `CounselingRequest`. Reschedule moves status to `RESCHEDULE_REQUESTED` if `newSlot` is active, unbooked, and belongs to same counselor.
+- **Enforced Rules**: Cancel enforces `cancellationCutoffHours` when `status === "CONFIRMED"`, frees `AvailabilitySlot` (`isBooked = false`), closes linked `CounselingRequest`. Reschedule validates via `validateSlotForStudent()` (`mode` compatibility, `minAdvanceBookingHours`, `allowSameDayBooking`, student overlap excluding current appointment, and slot availability) before moving status to `RESCHEDULE_REQUESTED`.
 - **Responses**: `200 OK`: `{ ok: true }` | `400` | `401` | `404` | `409`.
 
 ### `GET /api/student/anonymous`

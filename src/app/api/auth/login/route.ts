@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { loginSchema } from "@/lib/validation";
 import { createSession, setSessionCookie, verifyPassword } from "@/lib/auth";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { ROLE_HOME_ROUTES, type UserRole } from "@/lib/constants";
+
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   try {
@@ -16,6 +19,16 @@ export async function POST(request: Request) {
     }
 
     const { email, password } = parsed.data;
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit(`login:ip:${ip}`, 25, LOGIN_WINDOW_MS);
+    const accountLimit = checkRateLimit(`login:acct:${ip}:${email}`, 10, LOGIN_WINDOW_MS);
+    if (!ipLimit.allowed || !accountLimit.allowed) {
+      const retryAfter = Math.max(ipLimit.retryAfterSeconds, accountLimit.retryAfterSeconds);
+      return NextResponse.json(
+        { error: "Too many login attempts. Please wait a few minutes and try again." },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
+      );
+    }
     const user = await prisma.user.findUnique({
       where: { email },
       select: {

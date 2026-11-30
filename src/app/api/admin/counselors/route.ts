@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { hashPassword, requireApiUser } from "@/lib/auth";
-import { adminCreateCounselorSchema } from "@/lib/validation";
+import { adminCreateCounselorSchema, adminEditCounselorSchema } from "@/lib/validation";
 import { logActivity } from "@/lib/activity";
 import { ROLES } from "@/lib/constants";
 
@@ -105,17 +105,10 @@ export async function PATCH(request: Request) {
   }
 
   const body = await request.json();
-  const { id, action, fullName, title, specialization, bio, officeLocation, isAcceptingNew } =
-    body as {
-      id?: string;
-      action?: "toggle_active" | "edit";
-      fullName?: string;
-      title?: string;
-      specialization?: string;
-      bio?: string;
-      officeLocation?: string;
-      isAcceptingNew?: boolean;
-    };
+  const { id, action } = body as {
+    id?: string;
+    action?: "toggle_active" | "edit";
+  };
 
   if (!id || !action) {
     return NextResponse.json({ error: "Counselor user ID and action are required" }, { status: 400 });
@@ -153,22 +146,32 @@ export async function PATCH(request: Request) {
   }
 
   if (action === "edit") {
+    const parsed = adminEditCounselorSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid counselor details" },
+        { status: 400 }
+      );
+    }
+
     await prisma.$transaction([
       prisma.user.update({
         where: { id: target.id },
-        data: { fullName: fullName?.trim() || target.fullName },
+        data: { fullName: parsed.data.fullName },
       }),
       prisma.counselorProfile.update({
         where: { id: target.counselorProfile.id },
         data: {
-          title: title?.trim() || target.counselorProfile.title,
-          specialization: specialization?.trim() || target.counselorProfile.specialization,
-          bio: bio?.trim() || target.counselorProfile.bio,
+          title: parsed.data.title,
+          specialization: parsed.data.specialization,
+          bio: parsed.data.bio,
           officeLocation:
-            officeLocation !== undefined ? officeLocation.trim() || null : target.counselorProfile.officeLocation,
+            parsed.data.officeLocation !== undefined
+              ? parsed.data.officeLocation || null
+              : target.counselorProfile.officeLocation,
           isAcceptingNew:
-            typeof isAcceptingNew === "boolean"
-              ? isAcceptingNew
+            typeof parsed.data.isAcceptingNew === "boolean"
+              ? parsed.data.isAcceptingNew
               : target.counselorProfile.isAcceptingNew,
         },
       }),

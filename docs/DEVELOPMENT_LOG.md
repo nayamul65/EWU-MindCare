@@ -119,3 +119,82 @@ Chronological record of project milestones and maintenance tasks. Never erase pr
   - `.\node_modules\.bin\tsc.cmd --noEmit`: Strict type check passed with exit code 0.
   - `npm.cmd run build`: Next.js production build succeeded with 32/32 routes generated.
 - **Current Status**: Complete.
+
+---
+
+## 2026-12-01 — Phase 1 Complete Project Audit & Stability Verification
+
+- **Feature / Task Name**: Phase 1 — Complete Project Audit and Stability Verification (Audit-Only)
+- **Reason for Change**: Verify repository state, git status, dependencies, schema, routes, auth/security boundaries, runtime behavior, and documentation accuracy before beginning Phase 2 work.
+- **Files Created**: None.
+- **Files Modified**:
+  - `PROJECT_STATUS.md` (updated `Last Updated` to `2026-12-01` and updated production build status & known bugs to reflect observed `next build` worker OOM)
+  - `docs/TESTING_REPORT.md` (recorded `2026-12-01` observed results for Vitest, ESLint, TypeScript, `next dev` HTTP checks, `next build` failure, and Chrome DevTools MCP block)
+  - `docs/TROUBLESHOOTING.md` (added Section 8 documenting `next build` / `next dev` Windows memory allocation failures and `EPERM` `.next` mkdir behavior)
+  - `docs/DEVELOPMENT_LOG.md` (appended this audit record)
+- **Dependencies Added / Removed**: None.
+- **Implementation Summary**: Conducted a read-only code, schema, and git audit across all repository files and `docs/` files. Verified `git status` is clean on `main` (`2344770`), `npm.cmd ls --depth=0` matches `package.json`/`package-lock.json`, and all 15 Prisma models in `prisma/schema.prisma` match `docs/DATABASE_DOCUMENTATION.md`.
+- **Problems Encountered / Solutions Implemented**:
+  - `npm.cmd run build` failed in the sandbox with `EPERM: operation not permitted, mkdir` under `.next/`, and outside the sandbox compiled webpack in ~11.1s before failing at `Generating static pages (0/32)` with Node/V8 OOM (`exit code 134`).
+  - Chrome DevTools MCP browser verification was blocked because `DevToolsActivePort` was not available on the host; verified `/`, `/login`, and `/register` SSR responses (`HTTP 200`, empty `stderr`) via `next dev` and `Invoke-WebRequest`.
+- **Testing Performed**:
+  - `npm.cmd test` (`tests/platform.test.ts`): **PASSED** (8/8 tests, 8.89s).
+  - `npm.cmd run lint` (`next lint`): **PASSED** (0 warnings, 0 errors).
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
+  - `npm.cmd run build` (`next build`): **FAILED** at `Generating static pages (0/32)` with worker OOM (exit code 134).
+  - `npm.cmd run dev -- -p 3007` + `Invoke-WebRequest`: **PASSED** for `/`, `/login`, `/register` (all HTTP 200, 0 stderr errors).
+- **Current Status**: Complete (Phase 1 audit finished; awaiting user approval before Phase 2).
+
+---
+
+## 2026-12-01 — Phase 2 Stabilization, Validation Fixes & Auth Hardening
+
+- **Feature / Task Name**: Phase 2 — Stabilization, Validation Fixes, and Auth Hardening (Tasks A–G)
+- **Reason for Change**: Resolve `next build` worker OOM on Windows, close reschedule validation and rating aggregation gaps, enforce Zod schemas on admin edits, add brute-force rate limiting, and verify upload magic bytes.
+- **Files Created**:
+  - `src/lib/scheduling.ts` (`validateSlotForStudent` shared booking/reschedule validation helper)
+  - `src/lib/rate-limit.ts` (in-memory fixed-window rate limiter + `getClientIp` + `resetRateLimitStore`)
+  - `src/lib/upload.ts` (`detectImageFormatFromBytes` + `mimeTypeMatchesMagicBytes` for JPEG/PNG/WebP)
+- **Files Modified**:
+  - `next.config.ts` (added `experimental: { cpus: 1, webpackMemoryOptimizations: true }`)
+  - `src/lib/validation.ts` (added `adminEditStudentSchema` and `adminEditCounselorSchema`)
+  - `src/app/api/student/appointments/route.ts` (reused `validateSlotForStudent`)
+  - `src/app/api/student/appointments/[id]/route.ts` (enforced `validateSlotForStudent` on `reschedule`)
+  - `src/app/api/counselor/appointments/route.ts` (enforced `validateSlotForStudent` + atomic `updateMany` slot swap on `approve_reschedule`)
+  - `src/app/api/student/counselors/route.ts` (replaced `take: 10` review averaging with `prisma.review.groupBy`)
+  - `src/app/api/admin/students/route.ts` (validated `action: "edit"` with `adminEditStudentSchema`)
+  - `src/app/api/admin/counselors/route.ts` (validated `action: "edit"` with `adminEditCounselorSchema`)
+  - `src/app/api/auth/login/route.ts`, `src/app/api/auth/forgot-password/route.ts`, `src/app/api/student/anonymous/unlock/route.ts` (added HTTP `429` rate limiting)
+  - `src/app/api/admin/slideshow/upload/route.ts` (added magic-byte verification)
+  - `tests/platform.test.ts` (added 5 Phase 2 tests covering reschedule rules, >10 review aggregation, admin edit Zod validation, rate limiting, and magic-byte validation)
+  - `PROJECT_STATUS.md`, `docs/TESTING_REPORT.md`, `docs/TROUBLESHOOTING.md`, `docs/AUTHENTICATION_AND_SECURITY.md`, `docs/API_DOCUMENTATION.md`, `docs/DEVELOPMENT_LOG.md`
+- **Dependencies Added / Removed**: None.
+- **Testing Performed**:
+  - `npm.cmd test`: **PASSED** (13/13 tests in `tests/platform.test.ts`, 5.11s).
+  - `npm.cmd run lint`: **PASSED** (0 warnings, 0 errors).
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
+  - `npm.cmd run build`: **PASSED** (32/32 routes compiled, exit code 0).
+- **Current Status**: Complete (Phase 2 finished; awaiting user approval for Phase 3).
+
+---
+
+## 2026-12-01 — Phase 3 Auth Verification, Workflow Completion & Privacy Audit
+
+- **Feature / Task Name**: Phase 3 — Auth Verification, Student/Counselor Workflow Completion & Privacy Audit
+- **Reason for Change**: Verify all auth/RBAC/cross-user boundaries and anonymous privacy invariants with automated tests, complete counselor request/availability UI gaps, and surface recent student reviews in counselor directory and booking views.
+- **Files Created**:
+  - `tests/auth-privacy.test.ts` (4 HTTP route handler integration tests covering registration role lock, session hashing, cross-user isolation, session revocation, slot edit validation, and anonymous privacy)
+- **Files Modified**:
+  - `src/components/counselor/requests-client.tsx` (added `"Close"` button with confirmation modal and enabled `"Mark In Review"` for all `PENDING` requests)
+  - `src/app/api/counselor/availability/route.ts` (added invalid-date and past-time guards on `PATCH`)
+  - `src/components/counselor/availability-client.tsx` (expanded Edit Slot modal to edit date, start time, end time, and mode)
+  - `src/app/api/student/counselors/route.ts` (added `recentReviews` respecting `isAnonymousDisplay` alongside full `groupBy` rating aggregation)
+  - `src/app/counselors/page.tsx` and `src/components/student/booking-client.tsx` (displayed recent written student feedback)
+  - `PROJECT_STATUS.md`, `docs/TESTING_REPORT.md`, `docs/FEATURE_DOCUMENTATION.md`, `docs/AUTHENTICATION_AND_SECURITY.md`, `docs/API_DOCUMENTATION.md`, `docs/DEVELOPMENT_LOG.md`
+- **Dependencies Added / Removed**: None.
+- **Testing Performed**:
+  - `npm.cmd test`: **PASSED** (17/17 tests across `tests/platform.test.ts` and `tests/auth-privacy.test.ts`, 6.03s).
+  - `npm.cmd run lint`: **PASSED** (0 warnings, 0 errors).
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
+  - `npm.cmd run build`: Executed (`32/32` routes; see `docs/TESTING_REPORT.md`).
+- **Current Status**: Complete (Phase 3 finished; awaiting user approval for next phase).

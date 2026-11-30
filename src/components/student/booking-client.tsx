@@ -17,6 +17,14 @@ interface SlotItem {
   mode: string;
 }
 
+interface ReviewItem {
+  id: string;
+  rating: number;
+  comment: string;
+  authorName: string;
+  createdAt: string;
+}
+
 interface CounselorItem {
   id: string;
   fullName: string;
@@ -31,6 +39,7 @@ interface CounselorItem {
   isAcceptingNew: boolean;
   averageRating: number | null;
   reviewCount: number;
+  recentReviews?: ReviewItem[];
   availableSlots: SlotItem[];
 }
 
@@ -263,6 +272,36 @@ export function BookingClient() {
                     </div>
                   )}
                 </div>
+
+                {selectedCounselor.recentReviews && selectedCounselor.recentReviews.length > 0 && (
+                  <div className="space-y-2 rounded-[10px] border border-[#D7E1EF] bg-[#F4F7FC] p-3.5">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-semibold text-[#263449]">
+                        Recent Student Feedback ({selectedCounselor.reviewCount} total)
+                      </p>
+                      {selectedCounselor.averageRating !== null && (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#173D78]">
+                          <Star className="h-3.5 w-3.5 text-[#2457A6]" />
+                          {selectedCounselor.averageRating} / 5
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      {selectedCounselor.recentReviews.map((rev) => (
+                        <div
+                          key={rev.id}
+                          className="rounded-[8px] border border-[#D7E1EF] bg-white p-2.5 text-xs"
+                        >
+                          <div className="flex items-center justify-between font-medium text-[#173D78]">
+                            <span>{rev.authorName}</span>
+                            <span>{rev.rating}/5</span>
+                          </div>
+                          <p className="mt-1 text-[#62738C]">{rev.comment}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
                 <form onSubmit={handleBook} className="space-y-5">
                   <div>

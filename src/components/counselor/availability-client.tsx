@@ -36,6 +36,9 @@ export function CounselorAvailabilityClient({
   );
   const [deleteTarget, setDeleteTarget] = React.useState<AvailabilitySlotRow | null>(null);
   const [editTarget, setEditTarget] = React.useState<AvailabilitySlotRow | null>(null);
+  const [editDate, setEditDate] = React.useState("");
+  const [editStartTimeStr, setEditStartTimeStr] = React.useState("");
+  const [editEndTimeStr, setEditEndTimeStr] = React.useState("");
   const [editMode, setEditMode] = React.useState<"IN_PERSON" | "ONLINE" | "EITHER">("EITHER");
 
   const loadSlots = React.useCallback(async () => {
@@ -98,17 +101,29 @@ export function CounselorAvailabilityClient({
   }
 
   async function handleEditSave() {
-    if (!editTarget) return;
+    if (!editTarget || !editDate || !editStartTimeStr || !editEndTimeStr) return;
+    const nextStart = new Date(`${editDate}T${editStartTimeStr}:00`);
+    const nextEnd = new Date(`${editDate}T${editEndTimeStr}:00`);
+    if (Number.isNaN(nextStart.getTime()) || Number.isNaN(nextEnd.getTime())) {
+      setFeedback({ tone: "error", text: "Please enter valid date and time values." });
+      return;
+    }
+
     const res = await fetch("/api/counselor/availability", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id: editTarget.id, mode: editMode }),
+      body: JSON.stringify({
+        id: editTarget.id,
+        startTime: nextStart.toISOString(),
+        endTime: nextEnd.toISOString(),
+        mode: editMode,
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
       setFeedback({ tone: "error", text: data.error ?? "Update failed." });
     } else {
-      setFeedback({ tone: "success", text: "Slot mode updated." });
+      setFeedback({ tone: "success", text: "Availability slot updated." });
       setEditTarget(null);
       await loadSlots();
     }
@@ -246,7 +261,15 @@ export function CounselorAvailabilityClient({
                               variant="outline"
                               size="sm"
                               onClick={() => {
+                                const s = new Date(slot.startTime);
+                                const e = new Date(slot.endTime);
+                                const pad = (n: number) => String(n).padStart(2, "0");
                                 setEditTarget(slot);
+                                setEditDate(
+                                  `${s.getFullYear()}-${pad(s.getMonth() + 1)}-${pad(s.getDate())}`
+                                );
+                                setEditStartTimeStr(`${pad(s.getHours())}:${pad(s.getMinutes())}`);
+                                setEditEndTimeStr(`${pad(e.getHours())}:${pad(e.getMinutes())}`);
                                 setEditMode(slot.mode);
                               }}
                             >
@@ -283,21 +306,67 @@ export function CounselorAvailabilityClient({
 
       <ConfirmModal
         open={Boolean(editTarget)}
-        title="Edit Slot Mode"
-        description="Update the allowed session mode for this unbooked slot."
-        confirmLabel="Save Mode"
+        title="Edit Availability Slot"
+        description="Update the date, time range, or session mode for this unbooked slot."
+        confirmLabel="Save Changes"
         onConfirm={handleEditSave}
         onClose={() => setEditTarget(null)}
       >
-        <select
-          value={editMode}
-          onChange={(e) => setEditMode(e.target.value as "IN_PERSON" | "ONLINE" | "EITHER")}
-          className="mc-input"
-        >
-          <option value="EITHER">Either Online or In-Person</option>
-          <option value="ONLINE">Online Only</option>
-          <option value="IN_PERSON">In-Person Only</option>
-        </select>
+        <div className="space-y-3">
+          <div>
+            <label htmlFor="edit-slot-date" className="mc-label">
+              Date
+            </label>
+            <input
+              id="edit-slot-date"
+              type="date"
+              value={editDate}
+              onChange={(e) => setEditDate(e.target.value)}
+              className="mc-input"
+            />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="edit-slot-start" className="mc-label">
+                Start Time
+              </label>
+              <input
+                id="edit-slot-start"
+                type="time"
+                value={editStartTimeStr}
+                onChange={(e) => setEditStartTimeStr(e.target.value)}
+                className="mc-input"
+              />
+            </div>
+            <div>
+              <label htmlFor="edit-slot-end" className="mc-label">
+                End Time
+              </label>
+              <input
+                id="edit-slot-end"
+                type="time"
+                value={editEndTimeStr}
+                onChange={(e) => setEditEndTimeStr(e.target.value)}
+                className="mc-input"
+              />
+            </div>
+          </div>
+          <div>
+            <label htmlFor="edit-slot-mode" className="mc-label">
+              Session Mode
+            </label>
+            <select
+              id="edit-slot-mode"
+              value={editMode}
+              onChange={(e) => setEditMode(e.target.value as "IN_PERSON" | "ONLINE" | "EITHER")}
+              className="mc-input"
+            >
+              <option value="EITHER">Either Online or In-Person</option>
+              <option value="ONLINE">Online Only</option>
+              <option value="IN_PERSON">In-Person Only</option>
+            </select>
+          </div>
+        </div>
       </ConfirmModal>
     </div>
   );

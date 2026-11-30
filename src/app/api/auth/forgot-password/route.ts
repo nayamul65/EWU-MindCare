@@ -4,6 +4,9 @@ import { prisma } from "@/lib/prisma";
 import { forgotPasswordSchema } from "@/lib/validation";
 import { hashToken } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const FORGOT_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   try {
@@ -13,6 +16,17 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Valid email is required" },
         { status: 400 }
+      );
+    }
+
+    const ip = getClientIp(request);
+    const ipLimit = checkRateLimit(`forgot:ip:${ip}`, 15, FORGOT_WINDOW_MS);
+    const emailLimit = checkRateLimit(`forgot:email:${ip}:${parsed.data.email}`, 5, FORGOT_WINDOW_MS);
+    if (!ipLimit.allowed || !emailLimit.allowed) {
+      const retryAfter = Math.max(ipLimit.retryAfterSeconds, emailLimit.retryAfterSeconds);
+      return NextResponse.json(
+        { error: "Too many password reset requests. Please wait a few minutes before trying again." },
+        { status: 429, headers: { "Retry-After": String(retryAfter) } }
       );
     }
 

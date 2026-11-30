@@ -85,11 +85,21 @@
    - Signed with `SESSION_SECRET` (or dev fallback key when `NODE_ENV !== "production"`; throws in production if `SESSION_SECRET` is missing or < 16 chars) using HMAC-SHA256 and verified via `crypto.timingSafeEqual` with a **14-day TTL**.
    - Allows reopening via `POST /api/student/anonymous/unlock` and reading/replying to the specific `requestId`.
 
+### Role-Based Visibility Matrix (Privacy Model)
+
+| Role | What This Role Can See | What This Role Cannot See |
+| :--- | :--- | :--- |
+| **Student (`STUDENT`)** | Own profile, own appointments, own standard & unlocked anonymous threads (`ewu_mindcare_anon`), own reviews, public counselor profiles/slots/recent feedback. | Other students' profiles, appointments, messages, reviews, or notifications; admin audit logs. |
+| **Counselor (`COUNSELOR`)** | Assigned appointments (with student name/ID), assigned standard & anonymous requests (`studentLabel = "Anonymous Student (ANON-...)"`), own slots, own messages. | Unassigned counselors' schedules/requests; the student identity behind any anonymous case (`studentId = NULL`, `senderId = NULL`). |
+| **Administrator (`ADMIN`)** | Aggregate KPIs, student/counselor account metadata, appointment operational metadata (times, mode, status, overlap flags), `ActivityLog` (`actorId = NULL` for anonymous actions), aggregate PDF/CSV reports. | `Appointment.reason`, `CounselingRequest.description`, `counselorNotes`, private `Message` bodies, or the student identity behind anonymous cases. |
+
 ### Documented Honest Limitations
+- **Not a Clinical / HIPAA Record System**: EWU MindCare is a campus scheduling and support portal, not a clinical EHR; it makes no claim of legal/clinical privilege beyond application-level access controls.
 - **Unrecoverable Lost Passcodes**: Because `studentId` is `NULL`, MindCare cannot recover or re-link a case if the student loses their `caseCode` or `passcode`.
 - **Self-Identification in Free Text**: If a student writes their name, student ID, or phone number inside `topic`, `description`, or `Message.body`, counselors will see that text.
 - **Infrastructure Metadata**: Standard HTTP server/network logs (IP addresses, request timestamps) outside the application database are not anonymized by application-layer database separation.
-- **No Brute-Force Rate Limiting**: Auth and unlock endpoints currently lack rate-limiting middleware.
+- **In-Memory Rate Limiting**: `src/lib/rate-limit.ts` enforces fixed-window rate limits (keyed by client IP + identifier) on `POST /api/auth/login` (25/IP, 10/IP+email per 15 min), `POST /api/auth/forgot-password` (15/IP, 5/IP+email per 15 min), and `POST /api/student/anonymous/unlock` (20/IP, 10/IP+caseCode per 15 min), returning HTTP `429` with `Retry-After`. **Limitation**: In-memory buckets reset on server restart and do not share state across multiple server instances.
+- **Upload Magic-Byte Verification**: `POST /api/admin/slideshow/upload` validates JPEG/PNG/WebP magic bytes (`src/lib/upload.ts`) in addition to MIME type and the 5 MB limit.
 - **Non-Emergency Scope**: Clearly disclosed on `/`, `/privacy`, `/contact`, and `/student/anonymous`.
 
 ---

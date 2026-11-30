@@ -1,6 +1,6 @@
 # EWU MindCare — Testing Report
 
-All results recorded below were directly observed by executing commands against the current repository state on **2026-11-30**.
+All results recorded below were directly observed by executing commands against the current repository state on **2026-12-01** (Phase 2 Stabilization).
 
 ---
 
@@ -8,11 +8,12 @@ All results recorded below were directly observed by executing commands against 
 
 | Check / Suite | Command Executed | Scope | Result | Date |
 | :--- | :--- | :--- | :--- | :--- |
-| **Unit & Integration Suite (`Vitest`)** | `npm.cmd test` (`vitest run`) | `tests/platform.test.ts` (8 tests across 4 describe blocks) | **PASSED** (8/8 tests, 14.89s) | 2026-11-30 |
-| **ESLint (`next lint`)** | `npm.cmd run lint` | Entire TypeScript/Next.js codebase (`eslint.config.mjs`) | **PASSED** (0 warnings, 0 errors) | 2026-11-30 |
-| **TypeScript Type Check** | `.\node_modules\.bin\tsc.cmd --noEmit` | Strict TS check (`tsconfig.json`) | **PASSED** (exit code 0) | 2026-11-30 |
-| **Production Build (`next build`)** | `npm.cmd run build` | Full Next.js production bundle & route compilation | **PASSED** (32/32 routes compiled, 0 errors) | 2026-11-30 |
-| **End-to-End / Browser UI Tests** | None configured in repository | Live browser workflows across Public/Student/Counselor/Admin UIs | **NOT TESTED** | — |
+| **Unit & Integration Suite (`Vitest`)** | `npm.cmd test` (`vitest run`) | `tests/platform.test.ts` (13 tests) + `tests/auth-privacy.test.ts` (4 tests) | **PASSED** (17/17 tests, 6.03s) | 2026-12-01 |
+| **ESLint (`next lint`)** | `npm.cmd run lint` | Entire TypeScript/Next.js codebase (`eslint.config.mjs`) | **PASSED** (0 warnings, 0 errors) | 2026-12-01 |
+| **TypeScript Type Check** | `.\node_modules\.bin\tsc.cmd --noEmit` | Strict TS check (`tsconfig.json`) | **PASSED** (exit code 0) | 2026-12-01 |
+| **Production Build (`next build`)** | `npm.cmd run build` | Full Next.js production bundle & static page generation (`experimental.cpus: 1`, `webpackMemoryOptimizations: true`) | **PASSED** (32/32 static/dynamic routes built, exit code 0) | 2026-12-01 |
+| **Dev Server HTTP Verification (`next dev`)** | `npm.cmd run dev -- -p 3007` + `Invoke-WebRequest` | Public homepage (`/`), `/login`, `/register` (Phase 1 baseline) | **PASSED** (HTTP `200` on all 3 routes; empty `stderr`) | 2026-12-01 |
+| **End-to-End / Browser UI Tests** | Chrome DevTools MCP (`browser` subagent) | Live browser console & DOM checks | **BLOCKED / NOT TESTED** (Chrome remote debugging `DevToolsActivePort` not enabled on host) | 2026-12-01 |
 
 ---
 
@@ -28,6 +29,11 @@ All results recorded below were directly observed by executing commands against 
 | `enforces zero identity linkage in DB for anonymous requests and messages` | Anonymous DB Privacy Invariant | Create `CounselingRequest` (`studentId: null`, `isAnonymous: true`) and `Message` (`senderId: null`, `senderRole: "ANONYMOUS_STUDENT"`), assert both remain `null`, then delete test record. | `created.studentId === null` and `msg.senderId === null`. | Both fields verified `null` in SQLite and cleaned up (`478ms`). | **PASS** |
 | `validates hero slide input with Zod` | Hero Slide Validation (`src/lib/validation.ts`) | Parse valid slide object and invalid slide (short title/description, empty image/alt) using `heroSlideSchema.safeParse`. | Valid payload passes with numeric `displayOrder` coercion; invalid payload fails with descriptive errors. | Valid returned `success: true` (`displayOrder: 1`); invalid returned `success: false`. | **PASS** |
 | `stores and queries active dynamic hero slides in database in order` | Hero Slide DB Storage & Querying (`HeroSlide`) | Query `prisma.heroSlide.findMany({ where: { isActive: true }, orderBy: { displayOrder: "asc" } })`, assert count >= 4 and ascending order. | At least 4 slides returned, each with non-empty static/uploaded image path and non-decreasing display order. | 4 slides retrieved in ascending `displayOrder` (1 to 4) with valid image paths. | **PASS** |
+| `enforces scheduling rules and student overlap on reschedule validation` | Reschedule Validation (`src/lib/scheduling.ts`) | Run `validateSlotForStudent()` against temp slots/appointment for mode mismatch, `minAdvanceBookingHours`, `allowSameDayBooking`, overlap, and `excludeAppointmentId`. | Invalid cases return `400`/`409`; excluded appointment ID passes. | All 5 assertions passed and temp records cleaned up. | **PASS** |
+| `aggregates counselor ratings across more than 10 reviews` | Full Review Aggregation (`prisma.review.groupBy`) | Insert 11 temporary `Review` rows for a counselor, run `groupBy`, assert `_count._all` > 10 and matches `baseline + 11`, then delete temp rows. | Full count (>10) and non-null average returned. | Count verified at `baseline + 11` (>10) with clean teardown. | **PASS** |
+| `rejects invalid admin edit payloads via Zod schemas` | Admin Edit Schemas (`src/lib/validation.ts`) | Parse invalid student/counselor edit payloads with `adminEditStudentSchema` and `adminEditCounselorSchema`. | Both `safeParse` calls return `success: false`. | Both invalid payloads rejected (`success === false`). | **PASS** |
+| `enforces in-memory rate limiting and resets cleanly` | In-Memory Rate Limiter (`src/lib/rate-limit.ts`) | Call `checkRateLimit()` 4 times within 60s window (`limit=3`), then advance timestamp past window. | First 3 allowed, 4th blocked with `retryAfterSeconds > 0`, post-window allowed. | Exact behavior verified. | **PASS** |
+| `validates image magic bytes and rejects spoofed MIME types` | Upload Magic Bytes (`src/lib/upload.ts`) | Pass valid JPEG/PNG/WebP headers, mismatched MIME, and `<svg><script>` bytes to `mimeTypeMatchesMagicBytes()`. | Valid pairs return format; spoofed/non-image returns `null`. | All 5 assertions passed. | **PASS** |
 
 ---
 

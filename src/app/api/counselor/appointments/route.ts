@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiUser } from "@/lib/auth";
-import { createNotification, logActivity } from "@/lib/activity";
+import { createNotification, getSchedulingRules, logActivity } from "@/lib/activity";
+import { validateSlotForStudent } from "@/lib/scheduling";
 import { ROLES } from "@/lib/constants";
 
 export async function GET() {
@@ -150,39 +151,57 @@ export async function PATCH(request: Request) {
     if (appt.status !== "RESCHEDULE_REQUESTED" || !appt.rescheduleRequestedSlotId) {
       return NextResponse.json({ error: "No pending reschedule request found." }, { status: 400 });
     }
-    const newSlot = await prisma.availabilitySlot.findUnique({
-      where: { id: appt.rescheduleRequestedSlotId },
-    });
-    if (!newSlot || newSlot.isBooked || !newSlot.isActive || newSlot.counselorId !== appt.counselorId) {
-      return NextResponse.json(
-        { error: "The requested new slot is no longer available." },
-        { status: 409 }
-      );
-    }
+    const rules = await getSchedulingRules();
+    const requestedSlotId = appt.rescheduleRequestedSlotId;
 
-    await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
+      const validation = await validateSlotForStudent({
+        tx,
+        studentId: appt.studentId,
+        counselorId: appt.counselorId,
+        slotId: requestedSlotId,
+        mode: appt.mode,
+        rules,
+        excludeAppointmentId: appt.id,
+        checkAcceptingNew: false,
+      });
+      if (!validation.ok) {
+        return { error: validation.error, status: validation.status };
+      }
+
+      const claimed = await tx.availabilitySlot.updateMany({
+        where: { id: validation.slot.id, isBooked: false, isActive: true },
+        data: { isBooked: true },
+      });
+      if (claimed.count === 0) {
+        return { error: "The requested new slot is no longer available.", status: 409 as const };
+      }
+
       if (appt.slotId) {
         await tx.availabilitySlot.update({
           where: { id: appt.slotId },
           data: { isBooked: false },
         });
       }
-      await tx.availabilitySlot.update({
-        where: { id: newSlot.id },
-        data: { isBooked: true },
-      });
+
       await tx.appointment.update({
         where: { id: appt.id },
         data: {
-          slotId: newSlot.id,
-          scheduledStart: newSlot.startTime,
-          scheduledEnd: newSlot.endTime,
+          slotId: validation.slot.id,
+          scheduledStart: validation.slot.startTime,
+          scheduledEnd: validation.slot.endTime,
           status: "CONFIRMED",
           rescheduleRequestedSlotId: null,
           rescheduleReason: null,
         },
       });
+
+      return { ok: true as const };
     });
+
+    if ("error" in result) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
 
     await createNotification({
       userId: appt.student.userId,

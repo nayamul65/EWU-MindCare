@@ -24,7 +24,17 @@ export default async function CounselorsPage() {
           orderBy: { startTime: "asc" },
           take: 4,
         },
-        reviews: { select: { rating: true } },
+        reviews: {
+          select: {
+            id: true,
+            rating: true,
+            comment: true,
+            isAnonymousDisplay: true,
+            createdAt: true,
+            student: { select: { user: { select: { fullName: true } } } },
+          },
+          orderBy: { createdAt: "desc" },
+        },
       },
       orderBy: { createdAt: "asc" },
     }),
@@ -122,6 +132,32 @@ export default async function CounselorsPage() {
                         </ul>
                       )}
                     </div>
+
+                    {c.reviews.length > 0 && (
+                      <div className="mt-4 space-y-2 rounded-[10px] border border-[#D7E1EF] bg-white p-3.5">
+                        <p className="text-xs font-semibold text-[#263449]">Recent Student Feedback</p>
+                        <div className="space-y-2">
+                          {c.reviews.slice(0, 2).map((rev) => (
+                            <div key={rev.id} className="border-t border-[#D7E1EF] pt-2 first:border-t-0 first:pt-0">
+                              <div className="flex items-center justify-between text-[11px] font-medium text-[#173D78]">
+                                <span>
+                                  {rev.isAnonymousDisplay
+                                    ? "Anonymous Student"
+                                    : rev.student.user.fullName}
+                                </span>
+                                <span className="inline-flex items-center gap-0.5">
+                                  <Star className="h-3 w-3 text-[#2457A6]" />
+                                  {rev.rating}/5
+                                </span>
+                              </div>
+                              <p className="mt-0.5 line-clamp-2 text-xs text-[#62738C]">
+                                {rev.comment}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
 
                     <div className="mt-5 pt-1">
                       <Link

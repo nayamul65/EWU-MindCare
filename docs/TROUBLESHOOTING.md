@@ -87,3 +87,16 @@ This guide documents verified configuration, environment, database, and runtime 
 
 - **Root Cause**: When an admin deactivates a student (`/admin/students`) or counselor (`/admin/counselors`), all rows in `Session` for that `userId` are deleted and `User.isActive` becomes `false`.
 - **Solution**: An administrator must reactivate the account from `/admin/students` or `/admin/counselors`.
+
+---
+
+## 8. `next build` / `next dev` Memory Allocation Errors on Windows
+
+- **Error**:
+  - During `npm.cmd run build` (`Generating static pages (0/32)`): `FATAL ERROR: Zone Allocation failed - process out of memory` or `FATAL ERROR: NewSpace::EnsureCurrentCapacity Allocation failed - JavaScript heap out of memory` (`Next.js build worker exited with code: 134`).
+  - During `npm.cmd run dev` under memory pressure: `RangeError: Failed to allocate memory` (`ERR_MEMORY_ALLOCATION_FAILED`) or `Caching failed for pack`.
+- **Root Cause**: On Windows hosts with constrained available RAM or virtual memory commit limits, Next.js 15 parallel static-generation workers and webpack pack caching can exceed available OS commit space. Additionally, running `next build` inside a restricted Windows sandbox can hit `EPERM: operation not permitted, mkdir` in `.next/`.
+- **Solution**:
+  - `next.config.ts` now enables `experimental: { cpus: 1, webpackMemoryOptimizations: true }` so `next build` avoids spawning parallel static-generation workers that exceed Windows virtual memory commit limits.
+  - On severely memory-constrained hosts, you can also cap V8 heap size per process: `NODE_OPTIONS=--max-old-space-size=1024`.
+  - If `EPERM` occurs on `.next/` directory creation in a sandboxed terminal, run `next build` outside the sandbox or clear `.next/` before retrying.

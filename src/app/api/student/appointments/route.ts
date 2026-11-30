@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireApiUser } from "@/lib/auth";
 import { bookAppointmentSchema } from "@/lib/validation";
 import { createNotification, getSchedulingRules, logActivity } from "@/lib/activity";
+import { validateSlotForStudent } from "@/lib/scheduling";
 import { ROLES } from "@/lib/constants";
 
 export async function GET() {
@@ -64,60 +65,18 @@ export async function POST(request: Request) {
     }
 
     const result = await prisma.$transaction(async (tx) => {
-      const slot = await tx.availabilitySlot.findUnique({
-        where: { id: slotId },
-        include: {
-          counselor: { include: { user: true } },
-        },
+      const validation = await validateSlotForStudent({
+        tx,
+        studentId,
+        counselorId,
+        slotId,
+        mode,
+        rules,
       });
-
-      if (!slot || slot.counselorId !== counselorId) {
-        return { error: "Selected time slot does not belong to this counselor.", status: 404 as const };
+      if (!validation.ok) {
+        return { error: validation.error, status: validation.status };
       }
-      if (!slot.isActive || slot.isBooked) {
-        return { error: "This time slot is no longer available.", status: 409 as const };
-      }
-      if (!slot.counselor.user.isActive || !slot.counselor.isAcceptingNew) {
-        return { error: "This counselor is not currently accepting new appointments.", status: 400 as const };
-      }
-      if (slot.mode !== "EITHER" && slot.mode !== mode) {
-        return { error: `This slot only supports ${slot.mode.replace("_", " ").toLowerCase()} sessions.`, status: 400 as const };
-      }
-
-      const now = new Date();
-      const minAllowed = new Date(now.getTime() + rules.minAdvanceBookingHours * 60 * 60 * 1000);
-      if (slot.startTime < minAllowed) {
-        return {
-          error: `Appointments must be booked at least ${rules.minAdvanceBookingHours} hour(s) in advance.`,
-          status: 400 as const,
-        };
-      }
-
-      if (!rules.allowSameDayBooking) {
-        const sameDay =
-          slot.startTime.getFullYear() === now.getFullYear() &&
-          slot.startTime.getMonth() === now.getMonth() &&
-          slot.startTime.getDate() === now.getDate();
-        if (sameDay) {
-          return { error: "Same-day bookings are disabled by administrator scheduling rules.", status: 400 as const };
-        }
-      }
-
-      // Prevent overlapping bookings for the student
-      const overlapping = await tx.appointment.findFirst({
-        where: {
-          studentId,
-          status: { in: ["PENDING", "CONFIRMED", "RESCHEDULE_REQUESTED"] },
-          scheduledStart: { lt: slot.endTime },
-          scheduledEnd: { gt: slot.startTime },
-        },
-      });
-      if (overlapping) {
-        return {
-          error: "You already have another active or pending appointment overlapping this time.",
-          status: 409 as const,
-        };
-      }
+      const { slot } = validation;
 
       // Atomically claim the slot
       const updated = await tx.availabilitySlot.updateMany({

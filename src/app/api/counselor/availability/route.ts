@@ -121,6 +121,12 @@ export async function PATCH(request: Request) {
 
   const nextStart = startTime ? new Date(startTime) : slot.startTime;
   const nextEnd = endTime ? new Date(endTime) : slot.endTime;
+  if (Number.isNaN(nextStart.getTime()) || Number.isNaN(nextEnd.getTime())) {
+    return NextResponse.json({ error: "Invalid date/time values" }, { status: 400 });
+  }
+  if (nextStart < new Date()) {
+    return NextResponse.json({ error: "Cannot schedule availability slots in the past." }, { status: 400 });
+  }
   if (nextEnd <= nextStart) {
     return NextResponse.json({ error: "End time must be after start time." }, { status: 400 });
   }

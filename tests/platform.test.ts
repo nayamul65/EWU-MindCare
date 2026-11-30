@@ -7,8 +7,17 @@ import {
   verifyAnonymousSession,
   verifyPassword,
 } from "@/lib/auth";
-import { registerSchema, bookAppointmentSchema, heroSlideSchema } from "@/lib/validation";
+import {
+  registerSchema,
+  bookAppointmentSchema,
+  heroSlideSchema,
+  adminEditStudentSchema,
+  adminEditCounselorSchema,
+} from "@/lib/validation";
 import { generateSummaryPdf } from "@/lib/pdf";
+import { validateSlotForStudent } from "@/lib/scheduling";
+import { checkRateLimit, resetRateLimitStore } from "@/lib/rate-limit";
+import { mimeTypeMatchesMagicBytes } from "@/lib/upload";
 
 describe("EWU MindCare Security & Privacy", () => {
   it("hashes passwords securely and never stores plaintext", async () => {
@@ -184,6 +193,238 @@ describe("EWU MindCare Hero Slideshow & Validation", () => {
       expect(slides[i].displayOrder).toBeLessThanOrEqual(slides[i + 1].displayOrder);
     }
     expect(slides[0].imageUrl).toMatch(/^\/(images|uploads)\/slides\//);
+  });
+});
+
+describe("EWU MindCare Phase 2 Stabilization & Security", () => {
+  it("enforces scheduling rules and student overlap on reschedule validation", async () => {
+    const student = await prisma.studentProfile.findFirst();
+    const counselor = await prisma.counselorProfile.findFirst({
+      include: { user: true },
+    });
+    const rules = await prisma.schedulingRule.findUnique({ where: { id: "default" } });
+    expect(student).not.toBeNull();
+    expect(counselor).not.toBeNull();
+    expect(rules).not.toBeNull();
+
+    const now = Date.now();
+    const inPersonSlot = await prisma.availabilitySlot.create({
+      data: {
+        counselorId: counselor!.id,
+        startTime: new Date(now + 1000 * 60 * 60 * 48),
+        endTime: new Date(now + 1000 * 60 * 60 * 49),
+        mode: "IN_PERSON",
+        isBooked: false,
+        isActive: true,
+      },
+    });
+    const tooSoonSlot = await prisma.availabilitySlot.create({
+      data: {
+        counselorId: counselor!.id,
+        startTime: new Date(now + 1000 * 60 * 15),
+        endTime: new Date(now + 1000 * 60 * 65),
+        mode: "EITHER",
+        isBooked: false,
+        isActive: true,
+      },
+    });
+    const conflictingAppt = await prisma.appointment.create({
+      data: {
+        studentId: student!.id,
+        counselorId: counselor!.id,
+        scheduledStart: inPersonSlot.startTime,
+        scheduledEnd: inPersonSlot.endTime,
+        mode: "ONLINE",
+        status: "CONFIRMED",
+        reason: "Temporary overlap check appointment",
+      },
+    });
+
+    try {
+      // 1. Mode mismatch rejected
+      const modeRes = await prisma.$transaction((tx) =>
+        validateSlotForStudent({
+          tx,
+          studentId: student!.id,
+          counselorId: counselor!.id,
+          slotId: inPersonSlot.id,
+          mode: "ONLINE",
+          rules: rules!,
+        })
+      );
+      expect(modeRes.ok).toBe(false);
+      if (!modeRes.ok) expect(modeRes.status).toBe(400);
+
+      // 2. minAdvanceBookingHours enforced
+      const advanceRes = await prisma.$transaction((tx) =>
+        validateSlotForStudent({
+          tx,
+          studentId: student!.id,
+          counselorId: counselor!.id,
+          slotId: tooSoonSlot.id,
+          mode: "ONLINE",
+          rules: { ...rules!, minAdvanceBookingHours: 2 },
+        })
+      );
+      expect(advanceRes.ok).toBe(false);
+      if (!advanceRes.ok) expect(advanceRes.status).toBe(400);
+
+      // 3. allowSameDayBooking enforced
+      const sameDayRes = await prisma.$transaction((tx) =>
+        validateSlotForStudent({
+          tx,
+          studentId: student!.id,
+          counselorId: counselor!.id,
+          slotId: tooSoonSlot.id,
+          mode: "ONLINE",
+          rules: { ...rules!, minAdvanceBookingHours: 0, allowSameDayBooking: false },
+        })
+      );
+      expect(sameDayRes.ok).toBe(false);
+      if (!sameDayRes.ok) expect(sameDayRes.status).toBe(400);
+
+      // 4. Student overlap rejected when not excluded
+      const overlapRes = await prisma.$transaction((tx) =>
+        validateSlotForStudent({
+          tx,
+          studentId: student!.id,
+          counselorId: counselor!.id,
+          slotId: inPersonSlot.id,
+          mode: "IN_PERSON",
+          rules: rules!,
+        })
+      );
+      expect(overlapRes.ok).toBe(false);
+      if (!overlapRes.ok) expect(overlapRes.status).toBe(409);
+
+      // 5. Excluding the same appointment ID allows validation to pass
+      const excludedRes = await prisma.$transaction((tx) =>
+        validateSlotForStudent({
+          tx,
+          studentId: student!.id,
+          counselorId: counselor!.id,
+          slotId: inPersonSlot.id,
+          mode: "IN_PERSON",
+          rules: rules!,
+          excludeAppointmentId: conflictingAppt.id,
+        })
+      );
+      expect(excludedRes.ok).toBe(true);
+    } finally {
+      await prisma.appointment.delete({ where: { id: conflictingAppt.id } }).catch(() => {});
+      await prisma.availabilitySlot.deleteMany({
+        where: { id: { in: [inPersonSlot.id, tooSoonSlot.id] } },
+      });
+    }
+  });
+
+  it("aggregates counselor ratings across more than 10 reviews", async () => {
+    const student = await prisma.studentProfile.findFirst();
+    const counselor = await prisma.counselorProfile.findFirst();
+    expect(student).not.toBeNull();
+    expect(counselor).not.toBeNull();
+
+    const baseline = await prisma.review.aggregate({
+      where: { counselorId: counselor!.id },
+      _avg: { rating: true },
+      _count: { _all: true },
+    });
+
+    const createdApptIds: string[] = [];
+    const baseTime = Date.now() + 1000 * 60 * 60 * 24 * 30;
+    try {
+      for (let i = 0; i < 11; i++) {
+        const appt = await prisma.appointment.create({
+          data: {
+            studentId: student!.id,
+            counselorId: counselor!.id,
+            scheduledStart: new Date(baseTime + i * 3600000),
+            scheduledEnd: new Date(baseTime + i * 3600000 + 3000000),
+            mode: "ONLINE",
+            status: "COMPLETED",
+            reason: `Rating aggregation test session ${i}`,
+          },
+        });
+        createdApptIds.push(appt.id);
+        await prisma.review.create({
+          data: {
+            appointmentId: appt.id,
+            studentId: student!.id,
+            counselorId: counselor!.id,
+            rating: i % 2 === 0 ? 5 : 4,
+            comment: "Helpful session for aggregation test.",
+          },
+        });
+      }
+
+      const grouped = await prisma.review.groupBy({
+        by: ["counselorId"],
+        where: { counselorId: counselor!.id },
+        _avg: { rating: true },
+        _count: { _all: true },
+      });
+      expect(grouped.length).toBe(1);
+      expect(grouped[0]._count._all).toBe(baseline._count._all + 11);
+      expect(grouped[0]._count._all).toBeGreaterThan(10);
+      expect(grouped[0]._avg.rating).not.toBeNull();
+    } finally {
+      await prisma.review.deleteMany({ where: { appointmentId: { in: createdApptIds } } });
+      await prisma.appointment.deleteMany({ where: { id: { in: createdApptIds } } });
+    }
+  });
+
+  it("rejects invalid admin edit payloads via Zod schemas", () => {
+    const badStudent = adminEditStudentSchema.safeParse({
+      id: "stu_1",
+      action: "edit",
+      fullName: "A",
+      department: "X",
+    });
+    expect(badStudent.success).toBe(false);
+
+    const badCounselor = adminEditCounselorSchema.safeParse({
+      id: "coun_1",
+      action: "edit",
+      fullName: "Dr. Valid Name",
+      title: "Counselor",
+      specialization: "Stress",
+      bio: "Too short bio",
+    });
+    expect(badCounselor.success).toBe(false);
+  });
+
+  it("enforces in-memory rate limiting and resets cleanly", () => {
+    resetRateLimitStore();
+    const now = 1_700_000_000_000;
+    const key = "login:test:127.0.0.1";
+
+    expect(checkRateLimit(key, 3, 60_000, now).allowed).toBe(true);
+    expect(checkRateLimit(key, 3, 60_000, now + 1000).allowed).toBe(true);
+    expect(checkRateLimit(key, 3, 60_000, now + 2000).allowed).toBe(true);
+
+    const blocked = checkRateLimit(key, 3, 60_000, now + 3000);
+    expect(blocked.allowed).toBe(false);
+    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
+
+    // After window expires, requests are allowed again
+    expect(checkRateLimit(key, 3, 60_000, now + 61_000).allowed).toBe(true);
+  });
+
+  it("validates image magic bytes and rejects spoofed MIME types", () => {
+    const jpegBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const webpBytes = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50,
+    ]);
+    const fakeScriptBytes = Buffer.from("<svg><script>alert(1)</script></svg>");
+
+    expect(mimeTypeMatchesMagicBytes("image/jpeg", jpegBytes)).toBe("jpeg");
+    expect(mimeTypeMatchesMagicBytes("image/png", pngBytes)).toBe("png");
+    expect(mimeTypeMatchesMagicBytes("image/webp", webpBytes)).toBe("webp");
+
+    // Spoofed MIME or non-image payload rejected
+    expect(mimeTypeMatchesMagicBytes("image/png", jpegBytes)).toBeNull();
+    expect(mimeTypeMatchesMagicBytes("image/jpeg", fakeScriptBytes)).toBeNull();
   });
 });
 

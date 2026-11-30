@@ -5,6 +5,7 @@ import crypto from "crypto";
 import { requireApiUser } from "@/lib/auth";
 import { ROLES } from "@/lib/constants";
 import { logActivity } from "@/lib/activity";
+import { mimeTypeMatchesMagicBytes } from "@/lib/upload";
 
 const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -40,20 +41,29 @@ export async function POST(request: Request) {
       );
     }
 
+    const arrayBuffer = await file.arrayBuffer();
+    const bytes = new Uint8Array(arrayBuffer);
+    const verifiedFormat = mimeTypeMatchesMagicBytes(file.type, bytes);
+    if (!verifiedFormat) {
+      return NextResponse.json(
+        { error: "File content does not match a valid JPEG, PNG, or WebP image." },
+        { status: 400 }
+      );
+    }
+
     const extensionMap: Record<string, string> = {
-      "image/jpeg": "jpg",
-      "image/png": "png",
-      "image/webp": "webp",
+      jpeg: "jpg",
+      png: "png",
+      webp: "webp",
     };
-    const extension = extensionMap[file.type] || "jpg";
+    const extension = extensionMap[verifiedFormat] || "jpg";
     const filename = `slide-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${extension}`;
 
     const uploadsDir = path.join(process.cwd(), "public", "uploads", "slides");
     await mkdir(uploadsDir, { recursive: true });
 
     const filePath = path.join(uploadsDir, filename);
-    const arrayBuffer = await file.arrayBuffer();
-    await writeFile(filePath, Buffer.from(arrayBuffer));
+    await writeFile(filePath, Buffer.from(bytes));
 
     const imageUrl = `/uploads/slides/${filename}`;
 

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { requireApiUser } from "@/lib/auth";
 import { cancelAppointmentSchema, rescheduleAppointmentSchema } from "@/lib/validation";
 import { createNotification, getSchedulingRules, logActivity } from "@/lib/activity";
+import { validateSlotForStudent } from "@/lib/scheduling";
 import { ROLES } from "@/lib/constants";
 
 export async function PATCH(
@@ -115,26 +116,26 @@ export async function PATCH(
       );
     }
 
-    const newSlot = await prisma.availabilitySlot.findUnique({
-      where: { id: parsed.data.newSlotId },
-    });
-    if (
-      !newSlot ||
-      newSlot.counselorId !== appointment.counselorId ||
-      !newSlot.isActive ||
-      newSlot.isBooked
-    ) {
-      return NextResponse.json(
-        { error: "Selected new slot is not available for this counselor." },
-        { status: 409 }
-      );
+    const validation = await prisma.$transaction((tx) =>
+      validateSlotForStudent({
+        tx,
+        studentId: user.studentProfile!.id,
+        counselorId: appointment.counselorId,
+        slotId: parsed.data.newSlotId,
+        mode: appointment.mode,
+        rules,
+        excludeAppointmentId: appointment.id,
+      })
+    );
+    if (!validation.ok) {
+      return NextResponse.json({ error: validation.error }, { status: validation.status });
     }
 
     await prisma.appointment.update({
       where: { id: appointment.id },
       data: {
         status: "RESCHEDULE_REQUESTED",
-        rescheduleRequestedSlotId: newSlot.id,
+        rescheduleRequestedSlotId: validation.slot.id,
         rescheduleReason: parsed.data.reason,
       },
     });

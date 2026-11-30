@@ -192,3 +192,34 @@ export const heroSlideSchema = z.object({
 export const reorderHeroSlidesSchema = z.object({
   slideIds: z.array(z.string().min(1)),
 });
+
+export const adminEditStudentSchema = z.object({
+  id: z.string().min(1, "Student ID is required"),
+  action: z.literal("edit"),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+  department: z
+    .string()
+    .trim()
+    .min(2, "Department must be at least 2 characters")
+    .max(80)
+    .optional()
+    .or(z.literal("")),
+  semester: z
+    .string()
+    .trim()
+    .min(2, "Semester must be at least 2 characters")
+    .max(40)
+    .optional()
+    .or(z.literal("")),
+});
+
+export const adminEditCounselorSchema = z.object({
+  id: z.string().min(1, "Counselor user ID is required"),
+  action: z.literal("edit"),
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+  title: z.string().trim().min(2, "Title must be at least 2 characters").max(120),
+  specialization: z.string().trim().min(3, "Specialization must be at least 3 characters").max(200),
+  bio: z.string().trim().min(20, "Bio must be at least 20 characters").max(2000),
+  officeLocation: z.string().trim().max(150).optional().nullable().or(z.literal("")),
+  isAcceptingNew: z.boolean().optional(),
+});

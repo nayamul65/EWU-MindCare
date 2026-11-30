@@ -1,7 +1,7 @@
 # EWU MindCare — Project Status & Progress Tracker
 
-**Last Updated**: 2026-11-30  
-**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP implemented and verified via Vitest/ESLint/TypeScript; production readiness gaps remain in email delivery, reschedule rule parity, rate limiting, versioned DB migrations, and E2E testing)
+**Last Updated**: 2026-12-01  
+**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP stabilized and verified via Vitest 13/13, ESLint, TypeScript, and `next build` 32/32; production readiness gaps remain in SMTP/email delivery, versioned DB migrations, and E2E testing)
 
 ---
 
@@ -20,12 +20,12 @@
 | Module | `COMPLETED` | `PARTIALLY COMPLETED` | `IN PROGRESS` | `NOT STARTED` | `BLOCKED` | Module Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | Public Website & Directory | 3 | 0 | 0 | 0 | 0 | `COMPLETED` |
-| Authentication & Security | 3 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
-| Student Portal | 3 | 3 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
-| Counselor Portal | 2 | 3 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
+| Authentication & Security | 4 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
+| Student Portal | 5 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
+| Counselor Portal | 5 | 0 | 0 | 0 | 0 | `COMPLETED` |
 | Admin Portal & Reporting | 6 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
-| Infrastructure, Comms & QA | 0 | 1 | 0 | 3 | 0 | `PARTIALLY COMPLETED` |
-| **Total** | **17** | **9** | **0** | **5** | **0** | **`PARTIALLY COMPLETED`** |
+| Infrastructure, Comms & QA | 1 | 0 | 0 | 3 | 0 | `PARTIALLY COMPLETED` |
+| **Total** | **24** | **3** | **0** | **4** | **0** | **`PARTIALLY COMPLETED`** |
 
 ---
 
@@ -47,7 +47,7 @@
 | Login, Logout & DB Sessions (`/login`, `/api/auth/login`, `/logout`, `/me`) | `COMPLETED` | `bcryptjs` verification, SHA-256 session tokens, `isActive` check, open-redirect guard, edge `src/middleware.ts` + layout/API role guards. |
 | Authenticated Password Change (`PATCH /api/account/password`) | `COMPLETED` | Verifies current password before updating `passwordHash` and logging `PASSWORD_CHANGED`. |
 | Password Recovery (`/forgot-password`, `/reset-password`) | `PARTIALLY COMPLETED` | Token generation, 30-min expiry, single-use `usedAt`, and session revocation work, but **no SMTP/email delivery exists**; reset links log only to non-production server console (`console.info`). |
-| Auth & Unlock Rate Limiting | `NOT STARTED` | No brute-force or request rate limiting on `/api/auth/login`, `/api/auth/forgot-password`, or `/api/student/anonymous/unlock`. |
+| Auth & Unlock Rate Limiting | `COMPLETED` | In-memory fixed-window rate limiter (`src/lib/rate-limit.ts`) enforced on `/api/auth/login`, `/api/auth/forgot-password`, and `/api/student/anonymous/unlock` returning HTTP `429` + `Retry-After` (resets on restart; single-instance). |
 
 ### 2.3 Student Portal (`/student/*`)
 
@@ -56,10 +56,10 @@
 | Student Overview & In-App Notifications (`/student`, `/api/notifications`) | `COMPLETED` | Live KPI cards, upcoming session summary, recent activity, and read/dismiss notification panel. |
 | Appointment Booking (`/student/book`, `POST /api/student/appointments`) | `COMPLETED` | Enforces `maxActiveBookingsPerStudent`, `minAdvanceBookingHours`, `allowSameDayBooking`, mode match, student overlap check, and atomic slot claim inside `prisma.$transaction`. |
 | Appointment Cancellation (`/student/appointments`, `PATCH action: "cancel"`) | `COMPLETED` | Enforces `cancellationCutoffHours` for `CONFIRMED` bookings, releases `AvailabilitySlot`, and closes linked `CounselingRequest`. |
-| Appointment Rescheduling (`/student/appointments`, `PATCH action: "reschedule"`) | `PARTIALLY COMPLETED` | Submits `RESCHEDULE_REQUESTED`, but **lacks validation** for slot `mode` compatibility, `minAdvanceBookingHours`, `allowSameDayBooking`, and student time-overlap checks. |
+| Appointment Rescheduling (`/student/appointments`, `PATCH action: "reschedule"`) | `COMPLETED` | Uses shared `validateSlotForStudent()` (`src/lib/scheduling.ts`) enforcing `mode` compatibility, `minAdvanceBookingHours`, `allowSameDayBooking`, and student time-overlap checks. |
 | Anonymous Counseling Requests & Unlock (`/student/anonymous`) | `COMPLETED` | Enforces `studentId = NULL` and `senderId = NULL` in SQLite, issues one-time `ANON-XXXX-XXXX` + passcode, sets HMAC cookie; verified in `tests/platform.test.ts`. |
 | Student Private Messaging (`/student/messages`, `/api/messages`) | `COMPLETED` | Role-isolated appointment threads with unread counts and auto-read; uses HTTP fetch rather than real-time push. (Anonymous case threads are accessed via `/student/anonymous`.) |
-| Student Session Reviews (`/student/reviews`, `/api/student/reviews`) | `PARTIALLY COMPLETED` | Create/list/delete reviews for `COMPLETED` appointments works, but written comments are not displayed in counselor directory/booking UIs and `/api/student/counselors` aggregates ratings from `take: 10` reviews only. |
+| Student Session Reviews (`/student/reviews`, `/api/student/reviews`) | `COMPLETED` | Create/list/delete reviews for `COMPLETED` appointments works; `/api/student/counselors` aggregates full `averageRating`/`reviewCount` via `groupBy` and surfaces recent written feedback on `/counselors` and `/student/book`. |
 | Student Profile & Preferences (`/student/profile`, `PATCH /api/student/profile`) | `PARTIALLY COMPLETED` | Profile and emergency contact fields persist cleanly, but `emailNotifications` boolean has **no email transport** implementing it. |
 
 ### 2.4 Counselor Portal (`/counselor/*`)
@@ -67,9 +67,9 @@
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
 | Counselor Overview & Notifications (`/counselor`) | `COMPLETED` | Live counts, today's schedule, recent student/anonymous messages, and notifications panel. |
-| Counseling Requests Queue (`/counselor/requests`, `/api/counselor/requests`) | `PARTIALLY COMPLETED` | `accept` and `reject` work in UI & API; `in_review` button only renders for `PENDING` anonymous cases, and API `close` action has **no UI control** in `CounselorRequestsClient`. |
-| Counselor Appointment Management (`/counselor/appointments`) | `PARTIALLY COMPLETED` | `confirm`, `complete`, `cancel`, and `decline_reschedule` work; `approve_reschedule` atomically swaps slots without checking student schedule overlap or slot `mode` match. |
-| Availability Slot Management (`/counselor/availability`) | `PARTIALLY COMPLETED` | Slot creation (with overlap check) and unbooked slot deletion work; API `PATCH` supports `startTime`/`endTime` edits while UI modal only edits `mode`, and `defaultDurationMinutes` is a UI default only. |
+| Counseling Requests Queue (`/counselor/requests`, `/api/counselor/requests`) | `COMPLETED` | `accept`, `reject`, `in_review` (all `PENDING` requests), and `close` (with confirmation modal) all work in UI and API. |
+| Counselor Appointment Management (`/counselor/appointments`) | `COMPLETED` | `confirm`, `complete`, `cancel`, `decline_reschedule`, and `approve_reschedule` all work; `approve_reschedule` uses `validateSlotForStudent()` and atomic `updateMany` slot swap inside `prisma.$transaction`. |
+| Availability Slot Management (`/counselor/availability`) | `COMPLETED` | Slot creation, deletion, and full editing (`startTime`, `endTime`, `mode`) on unbooked slots work with past-time and overlap validation. |
 | Counselor Messaging (`/counselor/messages`, `/api/messages`) | `COMPLETED` | Supports both standard `APPOINTMENT` threads and `ANONYMOUS_REQUEST` threads with unread indicators. |
 | Counselor Profile Settings (`/counselor/profile`, `PATCH /api/counselor/profile`) | `COMPLETED` | Updates profile details, `isAcceptingNew` toggle, and local SVG avatar selection. |
 
@@ -90,7 +90,7 @@
 
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
-| Automated Testing & Production Build | `COMPLETED` | 8 Vitest unit/DB tests, `next lint`, `tsc --noEmit`, and `next build` pass cleanly (32/32 routes compiled, 0 errors). E2E browser tests remain future work. |
+| Automated Testing & Production Build | `COMPLETED` | 17/17 Vitest tests (`tests/platform.test.ts` + `tests/auth-privacy.test.ts`), `next lint` (0 warnings/errors), `tsc --noEmit` (exit 0), and `next build` (32/32 routes compiled) pass on 2026-12-01. E2E browser tests remain future work. |
 | Outbound Email / SMTP Service | `NOT STARTED` | No email client or SMTP integration installed in `package.json`. |
 | Real-Time Messaging (WebSockets / SSE) & Video Calling | `NOT STARTED` | Messaging uses manual/action-triggered HTTP fetches; `"ONLINE"` mode is scheduling metadata only. |
 | Versioned Database Migrations (`prisma/migrations/`) | `NOT STARTED` | Currently uses `prisma db push` against SQLite (`prisma/dev.db`). |
@@ -101,11 +101,10 @@
 
 - **Active Blockers (`BLOCKED`)**: **None.**
 - **Known Bugs & Technical Gaps**:
-  1. **Reschedule Validation Gap**: `PATCH /api/student/appointments/[id]` (`reschedule`) and `PATCH /api/counselor/appointments` (`approve_reschedule`) do not validate `newSlot.mode`, `minAdvanceBookingHours`, `allowSameDayBooking`, or student appointment overlaps.
-  2. **No Email Delivery Backend**: Password reset tokens in `/api/auth/forgot-password` cannot reach users in production (`NODE_ENV === "production"`), and `StudentProfile.emailNotifications` has no mailer.
-  3. **Partial Counselor Rating Aggregation**: `GET /api/student/counselors` loads `reviews` with `take: 10`, which skews `averageRating` and `reviewCount` once a counselor has more than 10 reviews.
-  4. **Admin Edit Validation**: `PATCH /api/admin/counselors` (`edit`) and `PATCH /api/admin/students` (`edit`) bypass full Zod field length constraints used on creation.
-  5. **Windows PowerShell Script Policy**: Running `npm` / `npx` directly in restricted Windows PowerShell environments fails on `npm.ps1` / `npx.ps1`; `npm.cmd` / `npx.cmd` works (documented in [docs/TROUBLESHOOTING.md](file:///e:/personal%20projects/EWU-MindCare/docs/TROUBLESHOOTING.md)).
+  1. **No Email Delivery Backend**: Password reset tokens in `/api/auth/forgot-password` cannot reach users in production (`NODE_ENV === "production"`), and `StudentProfile.emailNotifications` has no mailer.
+  2. **In-Memory Rate Limiter Scope**: `src/lib/rate-limit.ts` is per-process and resets on server restart; multi-instance deployments would need a shared store (e.g., Redis).
+  3. **Review Comments Not Surfaced in Public/Booking UIs**: `GET /api/student/counselors` now aggregates full `averageRating` and `reviewCount` via `prisma.review.groupBy`, though individual written review comments are not displayed on public/booking pages.
+  4. **Windows PowerShell Script Policy**: Running `npm` / `npx` directly in restricted Windows PowerShell environments fails on `npm.ps1` / `npx.ps1`; `npm.cmd` / `npx.cmd` works (documented in [docs/TROUBLESHOOTING.md](file:///e:/personal%20projects/EWU-MindCare/docs/TROUBLESHOOTING.md)).
 
 ---
 

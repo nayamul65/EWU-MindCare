@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { adminEditStudentSchema } from "@/lib/validation";
 import { ROLES } from "@/lib/constants";
 
 export async function GET(request: Request) {
@@ -61,12 +62,9 @@ export async function PATCH(request: Request) {
   }
 
   const body = await request.json();
-  const { id, action, fullName, department, semester } = body as {
+  const { id, action } = body as {
     id?: string;
     action?: "toggle_active" | "edit";
-    fullName?: string;
-    department?: string;
-    semester?: string;
   };
 
   if (!id || !action) {
@@ -106,21 +104,25 @@ export async function PATCH(request: Request) {
   }
 
   if (action === "edit") {
-    if (!fullName || fullName.trim().length < 2) {
-      return NextResponse.json({ error: "Full name is required" }, { status: 400 });
+    const parsed = adminEditStudentSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid student details" },
+        { status: 400 }
+      );
     }
     await prisma.$transaction([
       prisma.user.update({
         where: { id: target.id },
-        data: { fullName: fullName.trim() },
+        data: { fullName: parsed.data.fullName },
       }),
       ...(target.studentProfile
         ? [
             prisma.studentProfile.update({
               where: { id: target.studentProfile.id },
               data: {
-                department: department?.trim() || target.studentProfile.department,
-                semester: semester?.trim() || target.studentProfile.semester,
+                department: parsed.data.department || target.studentProfile.department,
+                semester: parsed.data.semester || target.studentProfile.semester,
               },
             }),
           ]

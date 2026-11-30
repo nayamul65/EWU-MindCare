@@ -95,8 +95,8 @@ This document details every feature observed in the EWU MindCare codebase, disti
 - **Purpose**: Enable students to rate (`1–5`) and comment on `COMPLETED` appointments, with an option (`isAnonymousDisplay`) to hide their name in feedback summaries, or delete their own reviews.
 - **User Roles**: `STUDENT`.
 - **Implementation**: `StudentReviewsClient` + `GET/POST/DELETE /api/student/reviews`. Enforces `appointment.status === "COMPLETED"` and one review per appointment (`409` on duplicate).
-- **Note**: `GET /api/student/counselors` computes `averageRating` and `reviewCount` from up to 10 most recent reviews and does not currently expose individual written review text on public or booking UIs.
-- **Status**: **Implemented** (display of written reviews in counselor directory not implemented).
+- **Note**: `GET /api/student/counselors` computes `averageRating` and `reviewCount` across all reviews via `prisma.review.groupBy` and surfaces up to 3 recent written review comments (respecting `isAnonymousDisplay`) on `/counselors` and `/student/book`.
+- **Status**: **Implemented**.
 
 ---
 
@@ -117,10 +117,10 @@ This document details every feature observed in the EWU MindCare codebase, disti
 - **Purpose**: Empower counselors to manage their schedules, review incoming requests, and manage appointment lifecycles.
 - **User Roles**: `COUNSELOR`.
 - **Implementation**:
-  - **Requests (`/counselor/requests`)**: `CounselorRequestsClient` + `GET/PATCH /api/counselor/requests`. Actions: `accept`, `reject` (with reason >=5 chars, frees slot), `in_review` (UI renders only for `PENDING` anonymous requests), and `close` (API supported; no button in UI).
-  - **Appointments (`/counselor/appointments`)**: `CounselorAppointmentsClient` + `GET/PATCH /api/counselor/appointments`. Actions: `confirm`, `complete`, `cancel` (reason >=5 chars, frees slot), `approve_reschedule` (atomically swaps old/new slots), `decline_reschedule`.
-  - **Availability (`/counselor/availability`)**: `CounselorAvailabilityClient` + `GET/POST/PATCH/DELETE /api/counselor/availability`. Prevents past slots, `endTime <= startTime`, overlapping slots (`409`), and editing/deleting booked slots (UI allows editing `mode`; API also accepts `startTime`/`endTime`).
-- **Status**: **Implemented** (minor UI/API gaps noted above).
+  - **Requests (`/counselor/requests`)**: `CounselorRequestsClient` + `GET/PATCH /api/counselor/requests`. Actions: `accept`, `reject` (with reason >=5 chars, frees slot), `in_review` (all `PENDING` requests), and `close` (with confirmation modal).
+  - **Appointments (`/counselor/appointments`)**: `CounselorAppointmentsClient` + `GET/PATCH /api/counselor/appointments`. Actions: `confirm`, `complete`, `cancel` (reason >=5 chars, frees slot), `approve_reschedule` (validates rules & atomically swaps old/new slots), `decline_reschedule`.
+  - **Availability (`/counselor/availability`)**: `CounselorAvailabilityClient` + `GET/POST/PATCH/DELETE /api/counselor/availability`. Prevents past slots, `endTime <= startTime`, overlapping slots (`409`), and editing/deleting booked slots (UI modal supports editing date, start/end times, and `mode`).
+- **Status**: **Implemented**.
 
 ---
 

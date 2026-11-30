@@ -43,6 +43,7 @@ export function CounselorRequestsClient() {
   );
   const [rejectTarget, setRejectTarget] = React.useState<CounselorRequestRow | null>(null);
   const [rejectReason, setRejectReason] = React.useState("");
+  const [closeTarget, setCloseTarget] = React.useState<CounselorRequestRow | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
 
   const loadRequests = React.useCallback(async () => {
@@ -83,6 +84,7 @@ export function CounselorRequestsClient() {
         });
         setRejectTarget(null);
         setRejectReason("");
+        setCloseTarget(null);
         await loadRequests();
       }
     } finally {
@@ -156,37 +158,49 @@ export function CounselorRequestsClient() {
                     </p>
                   </div>
 
-                  {["PENDING", "IN_REVIEW"].includes(req.status) && (
+                  {["PENDING", "IN_REVIEW", "ACCEPTED"].includes(req.status) && (
                     <div className="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        isLoading={busyId === req.id}
-                        onClick={() => handleAction(req.id, "accept")}
-                      >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        Accept
-                      </Button>
-                      {req.isAnonymous && req.status === "PENDING" && (
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          isLoading={busyId === req.id}
-                          onClick={() => handleAction(req.id, "in_review")}
-                        >
-                          Mark In Review
-                        </Button>
+                      {["PENDING", "IN_REVIEW"].includes(req.status) && (
+                        <>
+                          <Button
+                            size="sm"
+                            isLoading={busyId === req.id}
+                            onClick={() => handleAction(req.id, "accept")}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Accept
+                          </Button>
+                          {req.status === "PENDING" && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              isLoading={busyId === req.id}
+                              onClick={() => handleAction(req.id, "in_review")}
+                            >
+                              Mark In Review
+                            </Button>
+                          )}
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            disabled={busyId === req.id}
+                            onClick={() => {
+                              setRejectTarget(req);
+                              setRejectReason("");
+                            }}
+                          >
+                            <XCircle className="h-3.5 w-3.5" />
+                            Reject
+                          </Button>
+                        </>
                       )}
                       <Button
-                        variant="danger"
+                        variant="outline"
                         size="sm"
                         disabled={busyId === req.id}
-                        onClick={() => {
-                          setRejectTarget(req);
-                          setRejectReason("");
-                        }}
+                        onClick={() => setCloseTarget(req)}
                       >
-                        <XCircle className="h-3.5 w-3.5" />
-                        Reject
+                        Close
                       </Button>
                     </div>
                   )}
@@ -255,6 +269,17 @@ export function CounselorRequestsClient() {
           />
         </div>
       </ConfirmModal>
+      <ConfirmModal
+        open={Boolean(closeTarget)}
+        title="Close Counseling Request"
+        description="Are you sure you want to close this counseling request? Closed requests are moved out of the active queue."
+        confirmLabel="Close Request"
+        isLoading={Boolean(busyId)}
+        onConfirm={() => {
+          if (closeTarget) handleAction(closeTarget.id, "close");
+        }}
+        onClose={() => setCloseTarget(null)}
+      />
     </div>
   );
 }
