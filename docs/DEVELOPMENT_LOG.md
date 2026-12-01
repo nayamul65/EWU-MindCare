@@ -222,3 +222,31 @@ Chronological record of project milestones and maintenance tasks. Never erase pr
   - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
   - `npm.cmd run build`: Executed (see `docs/TESTING_REPORT.md`).
 - **Current Status**: Complete (Phase 4 finished; awaiting user approval for next phase).
+
+---
+
+## 2026-12-02 — Phase 5 Dev Demo Accounts, Prisma Migrations & SMTP Email Transport
+
+- **Feature / Task Name**: Phase 5 — Dev Demo Accounts, Versioned Prisma Migrations & SMTP Mail Transport
+- **Reason for Change**: Guard demo seeding from accidental production execution, establish versioned Prisma migrations without losing dev data, and integrate `nodemailer` SMTP email delivery for password resets and opted-in student appointment updates.
+- **Files Created**:
+  - `src/lib/seed-guard.ts` (`assertDemoSeedAllowed`, `resolveSeedAdminPassword`)
+  - `src/lib/mail.ts` (`nodemailer` SMTP transport with dev/prod unconfigured fallbacks and non-blocking error handling)
+  - `prisma/migrations/migration_lock.toml` and `prisma/migrations/20261202000000_init/migration.sql` (baseline SQLite migration)
+  - `tests/seed-mail.test.ts` (4 tests for seed production guard, mail module behavior, `emailNotifications` opt-out, and reset email hygiene)
+- **Files Modified**:
+  - `prisma/seed.ts` (added production seed guard and `SEED_ADMIN_PASSWORD` resolution)
+  - `.env.example` (added `APP_URL`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` placeholders)
+  - `package.json` and `package-lock.json` (added `nodemailer` `^10.6.2`, `@types/nodemailer` `^8.0.2`, `db:migrate:deploy`, `db:migrate:status`)
+  - `src/app/api/auth/forgot-password/route.ts` (wired `sendPasswordResetEmail`)
+  - `src/lib/activity.ts` (wired `sendAppointmentNotificationEmail` for `APPOINTMENT` notifications when `StudentProfile.emailNotifications` is true)
+  - `README.md`, `PROJECT_STATUS.md`, `docs/TESTING_REPORT.md`, `docs/TECH_STACK.md`, `docs/DATABASE_DOCUMENTATION.md`, `docs/AUTHENTICATION_AND_SECURITY.md`, `docs/TROUBLESHOOTING.md`, `docs/DEVELOPMENT_LOG.md`
+- **Dependencies Added / Removed**:
+  - Added `nodemailer` (`^10.6.2`) and `@types/nodemailer` (`^8.0.2`).
+- **Testing Performed**:
+  - `npm.cmd test`: **PASSED** (25/25 tests across 4 test files, 12.44s).
+  - `npm.cmd run lint`: **PASSED** (0 warnings, 0 errors).
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
+  - `prisma migrate deploy` + `db:seed` on fresh temporary DB (`temp_verify.db`): **PASSED**.
+  - `npm.cmd run build`: Executed (see `docs/TESTING_REPORT.md`).
+- **Current Status**: Complete (Phase 5 finished; awaiting user approval).

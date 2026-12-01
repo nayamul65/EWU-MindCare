@@ -21,7 +21,7 @@
   - Generates a 24-byte (`48` hex chars) random token via `crypto.randomBytes(24)` and stores only its SHA-256 hash (`hashToken()`) in `PasswordResetToken` with a 30-minute expiration.
   - Response to `/api/auth/forgot-password` is generic so attackers cannot enumerate registered emails.
   - Resetting a password runs inside a Prisma transaction that updates `passwordHash`, stamps `usedAt` (preventing token replay), and deletes **all** active `Session` records for that user.
-  - **Current Limitation**: In development (`NODE_ENV !== "production"`), the reset URL is printed to server console (`console.info`). No SMTP/email delivery service is currently integrated for production email dispatch.
+  - **SMTP Transport (`src/lib/mail.ts`)**: Uses `nodemailer` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `APP_URL`) to send plain password reset links and appointment status updates (only when `StudentProfile.emailNotifications === true`). Never sends emails for anonymous requests and never includes counseling reasons. When SMTP is unconfigured, dev logs links to `console.info` and production fails safely without revealing email existence.
 
 ---
 

@@ -1,7 +1,7 @@
 # EWU MindCare — Project Status & Progress Tracker
 
 **Last Updated**: 2026-12-02  
-**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP complete across Public, Student, Counselor, and Admin portals, verified via Vitest 21/21, ESLint, TypeScript, and `next build`; production readiness gaps remain in SMTP/email delivery, versioned DB migrations, and E2E testing)
+**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP complete across Public, Student, Counselor, and Admin portals with versioned Prisma migrations and SMTP mail transport, verified via Vitest 25/25, ESLint, TypeScript, and `next build`; E2E browser testing and real-time push remain future work)
 
 ---
 
@@ -20,12 +20,12 @@
 | Module | `COMPLETED` | `PARTIALLY COMPLETED` | `IN PROGRESS` | `NOT STARTED` | `BLOCKED` | Module Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
 | Public Website & Directory | 3 | 0 | 0 | 0 | 0 | `COMPLETED` |
-| Authentication & Security | 4 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
-| Student Portal | 5 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
+| Authentication & Security | 5 | 0 | 0 | 0 | 0 | `COMPLETED` |
+| Student Portal | 6 | 0 | 0 | 0 | 0 | `COMPLETED` |
 | Counselor Portal | 5 | 0 | 0 | 0 | 0 | `COMPLETED` |
 | Admin Portal & Reporting | 8 | 0 | 0 | 0 | 0 | `COMPLETED` |
-| Infrastructure, Comms & QA | 1 | 0 | 0 | 3 | 0 | `PARTIALLY COMPLETED` |
-| **Total** | **26** | **1** | **0** | **4** | **0** | **`PARTIALLY COMPLETED`** |
+| Infrastructure, Comms & QA | 3 | 0 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
+| **Total** | **27** | **0** | **0** | **1** | **0** | **`PARTIALLY COMPLETED`** |
 
 ---
 
@@ -46,7 +46,7 @@
 | Student Self-Registration (`/register`, `POST /api/auth/register`) | `COMPLETED` | Strictly assigns `STUDENT` role, checks email & `studentIdNumber` uniqueness, hashes passwords with `bcryptjs`, and creates DB session. |
 | Login, Logout & DB Sessions (`/login`, `/api/auth/login`, `/logout`, `/me`) | `COMPLETED` | `bcryptjs` verification, SHA-256 session tokens, `isActive` check, open-redirect guard, edge `src/middleware.ts` + layout/API role guards. |
 | Authenticated Password Change (`PATCH /api/account/password`) | `COMPLETED` | Verifies current password before updating `passwordHash` and logging `PASSWORD_CHANGED`. |
-| Password Recovery (`/forgot-password`, `/reset-password`) | `PARTIALLY COMPLETED` | Token generation, 30-min expiry, single-use `usedAt`, and session revocation work, but **no SMTP/email delivery exists**; reset links log only to non-production server console (`console.info`). |
+| Password Recovery (`/forgot-password`, `/reset-password`) | `COMPLETED` | Token generation, 30-min expiry, single-use `usedAt`, session revocation, and SMTP dispatch via `src/lib/mail.ts` (`nodemailer`), with safe dev console fallback when SMTP is unconfigured. |
 | Auth & Unlock Rate Limiting | `COMPLETED` | In-memory fixed-window rate limiter (`src/lib/rate-limit.ts`) enforced on `/api/auth/login`, `/api/auth/forgot-password`, and `/api/student/anonymous/unlock` returning HTTP `429` + `Retry-After` (resets on restart; single-instance). |
 
 ### 2.3 Student Portal (`/student/*`)
@@ -60,7 +60,7 @@
 | Anonymous Counseling Requests & Unlock (`/student/anonymous`) | `COMPLETED` | Enforces `studentId = NULL` and `senderId = NULL` in SQLite, issues one-time `ANON-XXXX-XXXX` + passcode, sets HMAC cookie; verified in `tests/platform.test.ts`. |
 | Student Private Messaging (`/student/messages`, `/api/messages`) | `COMPLETED` | Role-isolated appointment threads with unread counts and auto-read; uses HTTP fetch rather than real-time push. (Anonymous case threads are accessed via `/student/anonymous`.) |
 | Student Session Reviews (`/student/reviews`, `/api/student/reviews`) | `COMPLETED` | Create/list/delete reviews for `COMPLETED` appointments works; `/api/student/counselors` aggregates full `averageRating`/`reviewCount` via `groupBy` and surfaces recent written feedback on `/counselors` and `/student/book`. |
-| Student Profile & Preferences (`/student/profile`, `PATCH /api/student/profile`) | `PARTIALLY COMPLETED` | Profile and emergency contact fields persist cleanly, but `emailNotifications` boolean has **no email transport** implementing it. |
+| Student Profile & Preferences (`/student/profile`, `PATCH /api/student/profile`) | `COMPLETED` | Profile and emergency contact fields persist cleanly, and `emailNotifications` controls appointment update email dispatch via `src/lib/mail.ts`. |
 
 ### 2.4 Counselor Portal (`/counselor/*`)
 
@@ -90,10 +90,10 @@
 
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
-| Automated Testing & Production Build | `COMPLETED` | 21/21 Vitest tests (`platform.test.ts`, `auth-privacy.test.ts`, `admin-messaging-slideshow.test.ts`), `next lint`, `tsc --noEmit`, and `next build` pass on 2026-12-02. E2E browser tests remain future work. |
-| Outbound Email / SMTP Service | `NOT STARTED` | No email client or SMTP integration installed in `package.json`. |
+| Automated Testing & Production Build | `COMPLETED` | 25/25 Vitest tests (`platform.test.ts`, `auth-privacy.test.ts`, `admin-messaging-slideshow.test.ts`, `seed-mail.test.ts`), `next lint`, `tsc --noEmit`, and `next build` pass on 2026-12-02. E2E browser tests remain future work. |
+| Outbound Email / SMTP Service | `COMPLETED` | `nodemailer` SMTP transport in `src/lib/mail.ts` for password resets and opted-in student appointment updates (non-blocking on failure, never emails anonymous cases). |
 | Real-Time Messaging (WebSockets / SSE) & Video Calling | `NOT STARTED` | Messaging uses manual/action-triggered HTTP fetches; `"ONLINE"` mode is scheduling metadata only. |
-| Versioned Database Migrations (`prisma/migrations/`) | `NOT STARTED` | Currently uses `prisma db push` against SQLite (`prisma/dev.db`). |
+| Versioned Database Migrations (`prisma/migrations/`) | `COMPLETED` | Baseline migration `20261202000000_init` created and baselined on `prisma/dev.db`; verified from zero on fresh SQLite DB. |
 
 ---
 

@@ -75,19 +75,27 @@ NEXT_PUBLIC_APP_NAME="EWU MindCare"
 
 ## Database Setup & Migration
 
-This project currently uses `prisma db push` (there is no `prisma/migrations/` folder yet). Initialize the client, push the schema, and seed development data:
+This project uses versioned Prisma migrations (`prisma/migrations/`, baseline `20261202000000_init`). Initialize the client, apply migrations, and seed development data:
 
 ```bash
 npx prisma generate
-npx prisma db push
+npm run db:migrate:deploy
 npm run db:seed
+```
+
+To reset the **local development** database from zero:
+
+```bash
+npx prisma migrate reset
 ```
 
 Available database scripts in `package.json`:
 - `npm run db:generate` — Generates Prisma Client
-- `npm run db:push` — Pushes `prisma/schema.prisma` to SQLite
-- `npm run db:migrate` — Runs `prisma migrate dev` (if adopting versioned migrations)
-- `npm run db:seed` — Runs `tsx prisma/seed.ts`
+- `npm run db:push` — Pushes `prisma/schema.prisma` directly to SQLite
+- `npm run db:migrate` — Runs `prisma migrate dev` (creates/applies dev migrations)
+- `npm run db:migrate:deploy` — Applies pending migrations in deployment/CI
+- `npm run db:migrate:status` — Checks migration status
+- `npm run db:seed` — Runs `tsx prisma/seed.ts` (blocked in `NODE_ENV=production` unless `ALLOW_DEMO_SEED=true` and `SEED_ADMIN_PASSWORD` are set)
 
 ---
 
@@ -124,13 +132,13 @@ npm run lint   # Runs Next.js ESLint checks
    npm run start
    ```
 
-> **Production Note**: Password recovery currently logs reset tokens only in non-production (`NODE_ENV !== "production"`) because no SMTP provider is integrated yet. SQLite is suited for single-instance deployments; migrate to PostgreSQL before scaling horizontally.
+> **Production Note**: Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, and `APP_URL` in production for password recovery and opted-in student appointment emails (`src/lib/mail.ts`). When SMTP is unconfigured, password reset links log to console in development and fail safely in production. SQLite is suited for single-instance deployments; migrate to PostgreSQL before scaling horizontally.
 
 ---
 
-## Seeded Demo Accounts (Local Development Only)
+## Seeded Demo Accounts (Development Only)
 
-Running `npm run db:seed` (`prisma/seed.ts`) creates the following local development accounts. **Do not keep default seeded credentials in any production environment.**
+Running `npm run db:seed` (`prisma/seed.ts`) creates the following **development-only** accounts. **Do not enable `ALLOW_DEMO_SEED=true` or keep default seeded credentials in any production environment.**
 
 - **Admin**: `admin@mindcare.ewu.edu.bd` / `AdminMindCare#2026`
 - **Counselors**:

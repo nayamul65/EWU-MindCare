@@ -8,10 +8,11 @@ All results recorded below were directly observed by executing commands against 
 
 | Check / Suite | Command Executed | Scope | Result | Date |
 | :--- | :--- | :--- | :--- | :--- |
-| **Unit & Integration Suite (`Vitest`)** | `npm.cmd test` (`vitest run`) | `tests/platform.test.ts` (13) + `tests/auth-privacy.test.ts` (4) + `tests/admin-messaging-slideshow.test.ts` (4) | **PASSED** (21/21 tests, 19.30s) | 2026-12-02 |
+| **Unit & Integration Suite (`Vitest`)** | `npm.cmd test` (`vitest run`) | `tests/platform.test.ts` (13) + `tests/auth-privacy.test.ts` (4) + `tests/admin-messaging-slideshow.test.ts` (4) + `tests/seed-mail.test.ts` (4) | **PASSED** (25/25 tests, 12.44s) | 2026-12-02 |
 | **ESLint (`next lint`)** | `npm.cmd run lint` | Entire TypeScript/Next.js codebase (`eslint.config.mjs`) | **PASSED** (0 warnings, 0 errors) | 2026-12-02 |
 | **TypeScript Type Check** | `.\node_modules\.bin\tsc.cmd --noEmit` | Strict TS check (`tsconfig.json`) | **PASSED** (exit code 0) | 2026-12-02 |
 | **Production Build (`next build`)** | `npm.cmd run build` | Full Next.js production bundle & static/dynamic route compilation | **PASSED** (33/33 routes built, exit code 0) | 2026-12-02 |
+| **Prisma Migration & Seed (Fresh DB)** | `prisma migrate deploy` + `npm.cmd run db:seed` | Baseline migration `20261202000000_init` on temporary SQLite DB | **PASSED** (applied & seeded cleanly) | 2026-12-02 |
 | **Dev Server HTTP Verification (`next dev`)** | `npm.cmd run dev -- -p 3007` + `Invoke-WebRequest` | Public homepage (`/`), `/login`, `/register` (Phase 1 baseline) | **PASSED** (HTTP `200` on all 3 routes; empty `stderr`) | 2026-12-01 |
 | **End-to-End / Browser UI Tests** | Chrome DevTools MCP (`browser` subagent) | Live browser console & DOM checks | **BLOCKED / NOT TESTED** (Chrome remote debugging `DevToolsActivePort` not enabled on host) | 2026-12-01 |
 

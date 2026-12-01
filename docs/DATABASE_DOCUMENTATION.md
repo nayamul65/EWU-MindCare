@@ -7,7 +7,8 @@
 - **ORM**: Prisma (`prisma` / `@prisma/client` `6.19.3`)
 - **Schema File**: [`prisma/schema.prisma`](file:///e:/personal%20projects/EWU-MindCare/prisma/schema.prisma)
 - **Seed Script**: [`prisma/seed.ts`](file:///e:/personal%20projects/EWU-MindCare/prisma/seed.ts) (`npm run db:seed`)
-- **Migration Status**: There is currently **no `prisma/migrations/` directory** in the repository. Schema synchronization has been performed via `npx prisma db push` (`npm run db:push`) rather than versioned Prisma Migrate SQL files.
+- **Migration Status**: Versioned Prisma migrations are initialized under `prisma/migrations/` with baseline migration `20261202000000_init` (generated via `prisma migrate diff` and baselined via `prisma migrate resolve --applied`). Use `npm run db:migrate` in development and `npm run db:migrate:deploy` in deployment.
+- **SQLite Production Suitability**: SQLite is well-suited for single-instance university or departmental deployments with moderate concurrent writes. Before scaling horizontally across multiple server instances or high concurrent write loads, migrate the Prisma datasource to PostgreSQL.
 
 ---
 

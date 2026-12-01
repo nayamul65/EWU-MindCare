@@ -49,13 +49,13 @@ This guide documents verified configuration, environment, database, and runtime 
 - **Symptom**: Runtime errors querying Prisma models (e.g., missing table/column or failed test assertions in `tests/platform.test.ts`).
 - **Root Cause**:
   1. `DATABASE_URL` in `.env` is missing or points to an uninitialized SQLite path.
-  2. `prisma db push` or `npm run db:seed` was not run after pulling schema changes. Note that `prisma/migrations/` does not exist in this repo—do not rely on `prisma migrate deploy` until migrations are initialized.
+  2. `prisma migrate deploy` or `npm run db:seed` was not run after pulling schema changes. Note that `prisma/seed.ts` refuses to seed demo accounts when `NODE_ENV=production` unless `ALLOW_DEMO_SEED=true` and `SEED_ADMIN_PASSWORD` are explicitly set.
 - **Solution**:
   1. Verify `.env` contains `DATABASE_URL="file:./dev.db"` (matching `.env.example`).
   2. Run:
      ```bash
      npx prisma generate
-     npx prisma db push
+     npm run db:migrate:deploy
      npm run db:seed
      ```
   3. Re-run `npm test` to confirm seeded records and DB invariants pass.

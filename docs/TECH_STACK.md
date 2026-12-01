@@ -21,6 +21,7 @@ All technologies, versions, and usage notes below were verified directly against
 | **ORM & Database** | Prisma & `@prisma/client` | `^6.6.0` / `^6.6.0` | `6.19.3` / `6.19.3` | Active | Type-safe database client (`src/lib/prisma.ts`) and schema management (`prisma/schema.prisma`) against SQLite. |
 | **Database Engine** | SQLite | *(via Prisma `sqlite` provider)* | Local file (`prisma/dev.db`) | Active | Embedded relational database configured via `DATABASE_URL` in `.env`. |
 | **PDF Generation** | `pdf-lib` | `^1.17.1` | `1.17.1` | Active | Server-side generation of A4 administrative summary PDFs (`src/lib/pdf.ts`). |
+| **Email / SMTP** | `nodemailer` | `^10.6.2` | Installed | Active | Optional SMTP transport for password reset and opted-in student appointment notification emails (`src/lib/mail.ts`). |
 | **Testing** | Vitest | `^3.1.1` | `3.2.7` | Active | Node-environment automated test runner (`vitest.config.ts`, `tests/platform.test.ts`). |
 | **TypeScript Execution** | `tsx` | `^4.19.3` | `4.23.15` | Active | Runs `prisma/seed.ts` (`npm run db:seed`). |
 | **Linting** | ESLint & `eslint-config-next` | `^9.24.0` / `^15.3.0` | `9.39.5` | Active | Code quality and Next.js rule enforcement via `eslint.config.mjs`. |
