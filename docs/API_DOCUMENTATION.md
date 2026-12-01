@@ -251,6 +251,15 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
 - **Auth / Role**: `ADMIN`.
 - **Responses**: `200` / `201` | `400` | `401` | `404` | `409`.
 
+### `GET / POST / PATCH /api/admin/admins`
+- **File**: `src/app/api/admin/admins/route.ts`
+- **Purpose**:
+  - `GET`: Lists all `ADMIN` users (`id`, `fullName`, `email`, `isActive`, `createdAt`; never `passwordHash`).
+  - `POST` (`adminCreateAdminSchema`): Provisions a new `ADMIN` account with `bcryptjs` password hashing and logs `ADMIN_CREATED`.
+  - `PATCH` (`action: "toggle_active"`): Activates or deactivates an `ADMIN` account (revoking all `Session` rows on deactivation), blocking deactivation of the last active administrator (`400`).
+- **Auth / Role**: `ADMIN`.
+- **Responses**: `200` / `201` | `400` | `401` | `404` | `409 Conflict`.
+
 ### `GET /api/admin/appointments`
 - **File**: `src/app/api/admin/appointments/route.ts`
 - **Purpose**: Filters up to 200 appointments (`?status=&counselorId=&date=YYYY-MM-DD`) returning operational metadata only (excludes `reason` and messages) and flags any overlapping active appointments for the same counselor (`hasConflict`, `conflictCount`).
@@ -269,7 +278,7 @@ All endpoints are Next.js App Router Route Handlers located under `src/app/api/`
 - **File**: `src/app/api/admin/reports/route.ts`
 - **Purpose**:
   - `GET` (`?start=YYYY-MM-DD&end=YYYY-MM-DD`): Returns live aggregated `summary` (`overview`, `counselorActivity`, `monthlyTrends`) and last 15 `Report` records.
-  - `POST` (`{ format: "PDF"|"CSV", reportType, startDate?, endDate? }`): Saves a `Report` audit record, logs `REPORT_EXPORTED`, and returns a downloadable `application/pdf` (`pdf-lib`) or `text/csv` file attachment.
+  - `POST` (`{ format: "PDF"|"CSV", reportType: "OVERVIEW_SUMMARY"|"COUNSELOR_ACTIVITY"|"BOOKING_TRENDS", startDate?, endDate? }`): Saves a `Report` audit record, logs `REPORT_EXPORTED`, and returns a `reportType`-specific downloadable `application/pdf` (`pdf-lib`) or `text/csv` (`buildCsvForReport`, including `monthlyTrends` for `OVERVIEW_SUMMARY` and `BOOKING_TRENDS`) attachment.
 - **Auth / Role**: `ADMIN`.
 - **Responses**: `200 OK` (JSON on GET, binary PDF/CSV download on POST) | `401`.
 

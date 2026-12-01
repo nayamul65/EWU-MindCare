@@ -2,11 +2,26 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireApiUser } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
-import { csvEscape } from "@/lib/utils";
-import { generateSummaryPdf, type ReportSummaryPayload } from "@/lib/pdf";
+import {
+  buildCsvForReport,
+  generateSummaryPdf,
+  type ReportSummaryPayload,
+  type ReportTypeOption,
+} from "@/lib/pdf";
 import { ROLES } from "@/lib/constants";
 
-async function buildReportPayload(userName: string, start?: Date, end?: Date): Promise<ReportSummaryPayload> {
+const REPORT_TITLES: Record<ReportTypeOption, string> = {
+  OVERVIEW_SUMMARY: "System Counseling Activity & Operations Report",
+  COUNSELOR_ACTIVITY: "Counselor Activity & Workload Report",
+  BOOKING_TRENDS: "Appointment Booking Trends Report",
+};
+
+async function buildReportPayload(
+  userName: string,
+  start?: Date,
+  end?: Date,
+  reportType: ReportTypeOption = "OVERVIEW_SUMMARY"
+): Promise<ReportSummaryPayload> {
   const dateFilter =
     start || end
       ? {
@@ -115,7 +130,8 @@ async function buildReportPayload(userName: string, start?: Date, end?: Date): P
   return {
     generatedAt: new Date().toISOString().slice(0, 19).replace("T", " "),
     generatedBy: userName,
-    reportTitle: "System Counseling Activity & Operations Report",
+    reportTitle: REPORT_TITLES[reportType],
+    reportType,
     dateRangeLabel,
     overview: {
       totalStudents,
@@ -165,16 +181,20 @@ export async function POST(request: Request) {
   }
 
   const body = await request.json();
-  const { format = "PDF", reportType = "OVERVIEW_SUMMARY", startDate, endDate } = body as {
+  const { format = "PDF", reportType: rawType = "OVERVIEW_SUMMARY", startDate, endDate } = body as {
     format?: "PDF" | "CSV";
     reportType?: string;
     startDate?: string;
     endDate?: string;
   };
+  const reportType: ReportTypeOption =
+    rawType === "COUNSELOR_ACTIVITY" || rawType === "BOOKING_TRENDS"
+      ? rawType
+      : "OVERVIEW_SUMMARY";
 
   const start = startDate ? new Date(`${startDate}T00:00:00`) : undefined;
   const end = endDate ? new Date(`${endDate}T23:59:59`) : undefined;
-  const payload = await buildReportPayload(user.fullName, start, end);
+  const payload = await buildReportPayload(user.fullName, start, end, reportType);
 
   await prisma.report.create({
     data: {
@@ -197,30 +217,8 @@ export async function POST(request: Request) {
   });
 
   if (format === "CSV") {
-    const lines: string[] = [];
-    lines.push("Section,Metric,Value,Extra");
-    lines.push(`Overview,Total Students,${payload.overview.totalStudents},Active: ${payload.overview.activeStudents}`);
-    lines.push(`Overview,Total Counselors,${payload.overview.totalCounselors},Active: ${payload.overview.activeCounselors}`);
-    lines.push(`Overview,Total Appointments,${payload.overview.totalAppointments},Completed: ${payload.overview.completedAppointments}`);
-    lines.push(`Overview,Pending Appointments,${payload.overview.pendingAppointments},Confirmed: ${payload.overview.confirmedAppointments}`);
-    lines.push(`Overview,Cancelled or Rejected,${payload.overview.cancelledOrRejectedAppointments},`);
-    lines.push(`Overview,Anonymous Requests,${payload.overview.anonymousRequestsCount},`);
-    lines.push("");
-    lines.push("Counselor Name,Specialization,Total Sessions,Completed Sessions,Open Slots,Avg Rating");
-    for (const c of payload.counselorActivity) {
-      lines.push(
-        [
-          csvEscape(c.counselorName),
-          csvEscape(c.specialization),
-          c.totalSessions,
-          c.completedSessions,
-          c.openSlots,
-          csvEscape(c.averageRating),
-        ].join(",")
-      );
-    }
-
-    return new NextResponse(lines.join("\n"), {
+    const csvContent = buildCsvForReport(payload);
+    return new NextResponse(csvContent, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",

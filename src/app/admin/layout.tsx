@@ -27,6 +27,7 @@ export default async function AdminLayout({
     { href: "/admin", label: "Overview", icon: "dashboard" },
     { href: "/admin/students", label: "Students", icon: "students" },
     { href: "/admin/counselors", label: "Counselors", icon: "counselors" },
+    { href: "/admin/admins", label: "Administrators", icon: "admins" },
     { href: "/admin/appointments", label: "Appointments", icon: "appointments" },
     { href: "/admin/rules", label: "Scheduling Rules", icon: "rules" },
     { href: "/admin/slideshow", label: "Hero Slideshow", icon: "slideshow" },

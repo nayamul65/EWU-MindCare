@@ -223,3 +223,15 @@ export const adminEditCounselorSchema = z.object({
   officeLocation: z.string().trim().max(150).optional().nullable().or(z.literal("")),
   isAcceptingNew: z.boolean().optional(),
 });
+
+export const adminCreateAdminSchema = z.object({
+  fullName: z.string().trim().min(2, "Full name must be at least 2 characters").max(100),
+  email: z.string().trim().email("Please enter a valid email address").toLowerCase(),
+  password: z
+    .string()
+    .min(8, "Password must be at least 8 characters")
+    .max(100)
+    .regex(/[A-Z]/, "Password must include an uppercase letter")
+    .regex(/[a-z]/, "Password must include a lowercase letter")
+    .regex(/[0-9]/, "Password must include a number"),
+});

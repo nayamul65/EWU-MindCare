@@ -1,9 +1,13 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
+import { csvEscape } from "@/lib/utils";
+
+export type ReportTypeOption = "OVERVIEW_SUMMARY" | "COUNSELOR_ACTIVITY" | "BOOKING_TRENDS";
 
 export interface ReportSummaryPayload {
   generatedAt: string;
   generatedBy: string;
   reportTitle: string;
+  reportType?: ReportTypeOption;
   dateRangeLabel: string;
   overview: {
     totalStudents: number;
@@ -97,187 +101,248 @@ export async function generateSummaryPdf(payload: ReportSummaryPayload): Promise
   );
   y -= 24;
 
-  // Overview section
-  page.drawText("1. System Overview", {
-    x: 42,
-    y,
-    size: 12,
-    font: fontBold,
-    color: navy,
-  });
-  y -= 16;
+  const reportType = payload.reportType ?? "OVERVIEW_SUMMARY";
+  const includeOverview = reportType === "OVERVIEW_SUMMARY" || reportType === "BOOKING_TRENDS";
+  const includeCounselors = reportType === "OVERVIEW_SUMMARY" || reportType === "COUNSELOR_ACTIVITY";
+  const includeTrends = reportType === "OVERVIEW_SUMMARY" || reportType === "BOOKING_TRENDS";
 
-  const overviewRows: Array<[string, string, string, string]> = [
-    [
-      "Total Students",
-      String(payload.overview.totalStudents),
-      "Active Students",
-      String(payload.overview.activeStudents),
-    ],
-    [
-      "Total Counselors",
-      String(payload.overview.totalCounselors),
-      "Active Counselors",
-      String(payload.overview.activeCounselors),
-    ],
-    [
-      "Total Appointments",
-      String(payload.overview.totalAppointments),
-      "Completed Sessions",
-      String(payload.overview.completedAppointments),
-    ],
-    [
-      "Pending / Confirmed",
-      `${payload.overview.pendingAppointments} / ${payload.overview.confirmedAppointments}`,
-      "Cancelled / Rejected",
-      String(payload.overview.cancelledOrRejectedAppointments),
-    ],
-    [
-      "Anonymous Support Cases",
-      String(payload.overview.anonymousRequestsCount),
-      "",
-      "",
-    ],
-  ];
-
-  for (const [k1, v1, k2, v2] of overviewRows) {
-    ensureSpace(22);
-    page.drawRectangle({
+  if (includeOverview) {
+    // Overview section
+    page.drawText("1. System Overview", {
       x: 42,
-      y: y - 16,
-      width: 511,
-      height: 20,
-      color: softBg,
-      borderColor: border,
-      borderWidth: 0.6,
-    });
-    page.drawText(k1, { x: 50, y: y - 10, size: 9, font: fontBold, color: textPrimary });
-    page.drawText(v1, { x: 185, y: y - 10, size: 9, font: fontRegular, color: textPrimary });
-    if (k2) {
-      page.drawText(k2, { x: 295, y: y - 10, size: 9, font: fontBold, color: textPrimary });
-      page.drawText(v2, { x: 440, y: y - 10, size: 9, font: fontRegular, color: textPrimary });
-    }
-    y -= 22;
-  }
-
-  y -= 16;
-  ensureSpace(40);
-  page.drawText("2. Counselor Activity Summary", {
-    x: 42,
-    y,
-    size: 12,
-    font: fontBold,
-    color: navy,
-  });
-  y -= 18;
-
-  // Table header
-  page.drawRectangle({
-    x: 42,
-    y: y - 16,
-    width: 511,
-    height: 20,
-    color: navy,
-  });
-  page.drawText("Counselor", { x: 50, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  page.drawText("Total", { x: 260, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  page.drawText("Completed", { x: 325, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  page.drawText("Open Slots", { x: 405, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  page.drawText("Avg Rating", { x: 485, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
-  y -= 22;
-
-  for (const row of payload.counselorActivity) {
-    ensureSpace(24);
-    page.drawRectangle({
-      x: 42,
-      y: y - 16,
-      width: 511,
-      height: 20,
-      borderColor: border,
-      borderWidth: 0.6,
-    });
-    page.drawText(row.counselorName.slice(0, 32), {
-      x: 50,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
-    page.drawText(String(row.totalSessions), {
-      x: 265,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
-    page.drawText(String(row.completedSessions), {
-      x: 335,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
-    page.drawText(String(row.openSlots), {
-      x: 415,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
-    page.drawText(row.averageRating, {
-      x: 492,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
-    y -= 22;
-  }
-
-  y -= 16;
-  ensureSpace(40);
-  page.drawText("3. Booking Trends", {
-    x: 42,
-    y,
-    size: 12,
-    font: fontBold,
-    color: navy,
-  });
-  y -= 18;
-
-  for (const trend of payload.monthlyTrends) {
-    ensureSpace(22);
-    page.drawRectangle({
-      x: 42,
-      y: y - 16,
-      width: 511,
-      height: 20,
-      borderColor: border,
-      borderWidth: 0.6,
-    });
-    page.drawText(trend.month, {
-      x: 50,
-      y: y - 10,
-      size: 9,
+      y,
+      size: 12,
       font: fontBold,
-      color: textPrimary,
+      color: navy,
     });
-    page.drawText(`Total Bookings: ${trend.bookings}`, {
-      x: 200,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
+    y -= 16;
+
+    const overviewRows: Array<[string, string, string, string]> = [
+      [
+        "Total Students",
+        String(payload.overview.totalStudents),
+        "Active Students",
+        String(payload.overview.activeStudents),
+      ],
+      [
+        "Total Counselors",
+        String(payload.overview.totalCounselors),
+        "Active Counselors",
+        String(payload.overview.activeCounselors),
+      ],
+      [
+        "Total Appointments",
+        String(payload.overview.totalAppointments),
+        "Completed Sessions",
+        String(payload.overview.completedAppointments),
+      ],
+      [
+        "Pending / Confirmed",
+        `${payload.overview.pendingAppointments} / ${payload.overview.confirmedAppointments}`,
+        "Cancelled / Rejected",
+        String(payload.overview.cancelledOrRejectedAppointments),
+      ],
+      [
+        "Anonymous Support Cases",
+        String(payload.overview.anonymousRequestsCount),
+        "",
+        "",
+      ],
+    ];
+
+    for (const [k1, v1, k2, v2] of overviewRows) {
+      ensureSpace(22);
+      page.drawRectangle({
+        x: 42,
+        y: y - 16,
+        width: 511,
+        height: 20,
+        color: softBg,
+        borderColor: border,
+        borderWidth: 0.6,
+      });
+      page.drawText(k1, { x: 50, y: y - 10, size: 9, font: fontBold, color: textPrimary });
+      page.drawText(v1, { x: 185, y: y - 10, size: 9, font: fontRegular, color: textPrimary });
+      if (k2) {
+        page.drawText(k2, { x: 295, y: y - 10, size: 9, font: fontBold, color: textPrimary });
+        page.drawText(v2, { x: 440, y: y - 10, size: 9, font: fontRegular, color: textPrimary });
+      }
+      y -= 22;
+    }
+
+    y -= 16;
+  }
+
+  if (includeCounselors) {
+    ensureSpace(40);
+    page.drawText(
+      reportType === "COUNSELOR_ACTIVITY" ? "1. Counselor Activity Summary" : "2. Counselor Activity Summary",
+      {
+        x: 42,
+        y,
+        size: 12,
+        font: fontBold,
+        color: navy,
+      }
+    );
+    y -= 18;
+
+    // Table header
+    page.drawRectangle({
+      x: 42,
+      y: y - 16,
+      width: 511,
+      height: 20,
+      color: navy,
     });
-    page.drawText(`Completed: ${trend.completed}`, {
-      x: 360,
-      y: y - 10,
-      size: 9,
-      font: fontRegular,
-      color: textPrimary,
-    });
+    page.drawText("Counselor", { x: 50, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText("Total", { x: 260, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText("Completed", { x: 325, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText("Open Slots", { x: 405, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
+    page.drawText("Avg Rating", { x: 485, y: y - 10, size: 9, font: fontBold, color: rgb(1, 1, 1) });
     y -= 22;
+
+    for (const row of payload.counselorActivity) {
+      ensureSpace(24);
+      page.drawRectangle({
+        x: 42,
+        y: y - 16,
+        width: 511,
+        height: 20,
+        borderColor: border,
+        borderWidth: 0.6,
+      });
+      page.drawText(row.counselorName.slice(0, 32), {
+        x: 50,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      page.drawText(String(row.totalSessions), {
+        x: 265,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      page.drawText(String(row.completedSessions), {
+        x: 335,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      page.drawText(String(row.openSlots), {
+        x: 415,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      page.drawText(row.averageRating, {
+        x: 492,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      y -= 22;
+    }
+
+    y -= 16;
+  }
+
+  if (includeTrends) {
+    ensureSpace(40);
+    page.drawText(
+      reportType === "BOOKING_TRENDS" ? "2. Booking Trends" : "3. Booking Trends",
+      {
+        x: 42,
+        y,
+        size: 12,
+        font: fontBold,
+        color: navy,
+      }
+    );
+    y -= 18;
+
+    for (const trend of payload.monthlyTrends) {
+      ensureSpace(22);
+      page.drawRectangle({
+        x: 42,
+        y: y - 16,
+        width: 511,
+        height: 20,
+        borderColor: border,
+        borderWidth: 0.6,
+      });
+      page.drawText(trend.month, {
+        x: 50,
+        y: y - 10,
+        size: 9,
+        font: fontBold,
+        color: textPrimary,
+      });
+      page.drawText(`Total Bookings: ${trend.bookings}`, {
+        x: 200,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      page.drawText(`Completed: ${trend.completed}`, {
+        x: 360,
+        y: y - 10,
+        size: 9,
+        font: fontRegular,
+        color: textPrimary,
+      });
+      y -= 22;
+    }
   }
 
   return pdfDoc.save();
+}
+
+export function buildCsvForReport(payload: ReportSummaryPayload): string {
+  const reportType = payload.reportType ?? "OVERVIEW_SUMMARY";
+  const lines: string[] = [];
+
+  if (reportType === "OVERVIEW_SUMMARY" || reportType === "BOOKING_TRENDS") {
+    lines.push("Section,Metric,Value,Extra");
+    lines.push(`Overview,Total Students,${payload.overview.totalStudents},Active: ${payload.overview.activeStudents}`);
+    lines.push(`Overview,Total Counselors,${payload.overview.totalCounselors},Active: ${payload.overview.activeCounselors}`);
+    lines.push(`Overview,Total Appointments,${payload.overview.totalAppointments},Completed: ${payload.overview.completedAppointments}`);
+    lines.push(`Overview,Pending Appointments,${payload.overview.pendingAppointments},Confirmed: ${payload.overview.confirmedAppointments}`);
+    lines.push(`Overview,Cancelled or Rejected,${payload.overview.cancelledOrRejectedAppointments},`);
+    lines.push(`Overview,Anonymous Requests,${payload.overview.anonymousRequestsCount},`);
+  }
+
+  if (reportType === "OVERVIEW_SUMMARY" || reportType === "COUNSELOR_ACTIVITY") {
+    if (lines.length > 0) lines.push("");
+    lines.push("Counselor Name,Specialization,Total Sessions,Completed Sessions,Open Slots,Avg Rating");
+    for (const c of payload.counselorActivity) {
+      lines.push(
+        [
+          csvEscape(c.counselorName),
+          csvEscape(c.specialization),
+          c.totalSessions,
+          c.completedSessions,
+          c.openSlots,
+          csvEscape(c.averageRating),
+        ].join(",")
+      );
+    }
+  }
+
+  if (reportType === "OVERVIEW_SUMMARY" || reportType === "BOOKING_TRENDS") {
+    if (lines.length > 0) lines.push("");
+    lines.push("Month,Total Bookings,Completed Sessions");
+    for (const t of payload.monthlyTrends) {
+      lines.push([csvEscape(t.month), t.bookings, t.completed].join(","));
+    }
+  }
+
+  return lines.join("\n");
 }

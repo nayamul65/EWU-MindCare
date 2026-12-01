@@ -8,7 +8,7 @@
 - **Counselor Provisioning (`POST /api/admin/counselors`)**:
   - Only `ADMIN` users can create `COUNSELOR` accounts.
 - **Administrator Accounts**:
-  - Created via database seeding (`prisma/seed.ts`); there is no self-registration or public API to create `ADMIN` users.
+  - Initial admin is seeded (`prisma/seed.ts`); existing `ADMIN` users can provision and activate/deactivate additional `ADMIN` accounts via `/admin/admins` (`POST / PATCH /api/admin/admins`) with Zod validation, `bcryptjs` hashing, `ActivityLog` auditing, and last-active-admin deactivation protection. There is no public self-registration for `ADMIN` or `COUNSELOR`.
 
 ---
 

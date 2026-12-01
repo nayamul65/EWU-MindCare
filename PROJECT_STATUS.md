@@ -1,7 +1,7 @@
 # EWU MindCare — Project Status & Progress Tracker
 
-**Last Updated**: 2026-12-01  
-**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP stabilized and verified via Vitest 13/13, ESLint, TypeScript, and `next build` 32/32; production readiness gaps remain in SMTP/email delivery, versioned DB migrations, and E2E testing)
+**Last Updated**: 2026-12-02  
+**Overall Project Status**: `PARTIALLY COMPLETED` (Core full-stack MVP complete across Public, Student, Counselor, and Admin portals, verified via Vitest 21/21, ESLint, TypeScript, and `next build`; production readiness gaps remain in SMTP/email delivery, versioned DB migrations, and E2E testing)
 
 ---
 
@@ -23,9 +23,9 @@
 | Authentication & Security | 4 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
 | Student Portal | 5 | 1 | 0 | 0 | 0 | `PARTIALLY COMPLETED` |
 | Counselor Portal | 5 | 0 | 0 | 0 | 0 | `COMPLETED` |
-| Admin Portal & Reporting | 6 | 1 | 0 | 1 | 0 | `PARTIALLY COMPLETED` |
+| Admin Portal & Reporting | 8 | 0 | 0 | 0 | 0 | `COMPLETED` |
 | Infrastructure, Comms & QA | 1 | 0 | 0 | 3 | 0 | `PARTIALLY COMPLETED` |
-| **Total** | **24** | **3** | **0** | **4** | **0** | **`PARTIALLY COMPLETED`** |
+| **Total** | **26** | **1** | **0** | **4** | **0** | **`PARTIALLY COMPLETED`** |
 
 ---
 
@@ -83,14 +83,14 @@
 | Confidentiality-Preserving Appointment Monitoring (`/admin/appointments`) | `COMPLETED` | Date/counselor/status filters + active overlap conflict detection; excludes confidential `reason` and `messages`. |
 | Scheduling Rules & Campus Contact Settings (`/admin/rules`) | `COMPLETED` | Updates singleton `SchedulingRule` (`"default"`) and surfaces future overlapping slot conflicts. |
 | Hero Slideshow Management (`/admin/slideshow`) | `COMPLETED` | Upload images (<=5MB JPEG/PNG/WebP), create/edit slides, live modal preview, active/inactive toggle, atomic drag/reorder transaction, and publication scheduling. |
-| Operational Reports & PDF/CSV Export (`/admin/reports`, `src/lib/pdf.ts`) | `PARTIALLY COMPLETED` | Live metrics, A4 PDF (`pdf-lib`, tested in `tests/platform.test.ts`), CSV (`csvEscape`), and `Report` history work, but `reportType` does not vary payload and CSV omits `monthlyTrends`. |
-| Admin Account Provisioning UI | `NOT STARTED` | Admins are provisioned solely via `prisma/seed.ts`. |
+| Operational Reports & PDF/CSV Export (`/admin/reports`, `src/lib/pdf.ts`) | `COMPLETED` | Live metrics, `reportType`-specific PDF (`pdf-lib`) & CSV (`buildCsvForReport`, including `monthlyTrends`), date-range filtering, and `Report` history all work without exposing PII. |
+| Admin Account Provisioning (`/admin/admins`, `/api/admin/admins`) | `COMPLETED` | Existing admins can list, provision (`adminCreateAdminSchema`, `bcryptjs`), and toggle active status with session revocation and last-active-admin protection. |
 
 ### 2.6 Infrastructure, Communications & Quality Assurance
 
 | Feature | Status | Code / Verification Notes |
 | :--- | :--- | :--- |
-| Automated Testing & Production Build | `COMPLETED` | 17/17 Vitest tests (`tests/platform.test.ts` + `tests/auth-privacy.test.ts`), `next lint` (0 warnings/errors), `tsc --noEmit` (exit 0), and `next build` (32/32 routes compiled) pass on 2026-12-01. E2E browser tests remain future work. |
+| Automated Testing & Production Build | `COMPLETED` | 21/21 Vitest tests (`platform.test.ts`, `auth-privacy.test.ts`, `admin-messaging-slideshow.test.ts`), `next lint`, `tsc --noEmit`, and `next build` pass on 2026-12-02. E2E browser tests remain future work. |
 | Outbound Email / SMTP Service | `NOT STARTED` | No email client or SMTP integration installed in `package.json`. |
 | Real-Time Messaging (WebSockets / SSE) & Video Calling | `NOT STARTED` | Messaging uses manual/action-triggered HTTP fetches; `"ONLINE"` mode is scheduling metadata only. |
 | Versioned Database Migrations (`prisma/migrations/`) | `NOT STARTED` | Currently uses `prisma db push` against SQLite (`prisma/dev.db`). |

@@ -134,7 +134,8 @@ This document details every feature observed in the EWU MindCare codebase, disti
   - **Counselors (`/admin/counselors`)**: `AdminCounselorsClient` + `GET/POST/PATCH /api/admin/counselors` (provision new counselor, edit profile, activate/deactivate with session revocation).
   - **Appointments (`/admin/appointments`)**: `AdminAppointmentsClient` + `GET /api/admin/appointments` (date/counselor/status filters, overlap conflict detection, excludes confidential reasons/messages).
   - **Scheduling Rules (`/admin/rules`)**: `AdminRulesClient` + `GET/PATCH /api/admin/rules` (booking policies, anonymous toggle, public office/contact/emergency configuration, future slot conflict monitor).
-  - **Reports & Exports (`/admin/reports`)**: `AdminReportsClient` + `GET/POST /api/admin/reports` + `src/lib/pdf.ts` (date range filter, live metrics, PDF via `pdf-lib`, CSV via `csvEscape`, persists `Report` export history).
+  - **Reports & Exports (`/admin/reports`)**: `AdminReportsClient` + `GET/POST /api/admin/reports` + `src/lib/pdf.ts` (date range filter, `reportType` selector for `OVERVIEW_SUMMARY`, `COUNSELOR_ACTIVITY`, `BOOKING_TRENDS`, live metrics, PDF via `pdf-lib`, CSV via `buildCsvForReport` including `monthlyTrends`, persists `Report` export history).
+  - **Administrators (`/admin/admins`)**: `AdminAdminsClient` + `GET/POST/PATCH /api/admin/admins` (provision new `ADMIN` accounts with `adminCreateAdminSchema`, activate/deactivate with session revocation and last-active-admin protection).
 - **Status**: **Implemented**.
 
 ---

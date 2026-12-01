@@ -22,6 +22,9 @@ export function AdminReportsClient() {
   const [history, setHistory] = React.useState<ReportHistoryRow[]>([]);
   const [startDate, setStartDate] = React.useState("");
   const [endDate, setEndDate] = React.useState("");
+  const [reportType, setReportType] = React.useState<
+    "OVERVIEW_SUMMARY" | "COUNSELOR_ACTIVITY" | "BOOKING_TRENDS"
+  >("OVERVIEW_SUMMARY");
   const [loading, setLoading] = React.useState(true);
   const [exporting, setExporting] = React.useState<"PDF" | "CSV" | null>(null);
   const [error, setError] = React.useState<string | null>(null);
@@ -54,7 +57,7 @@ export function AdminReportsClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           format,
-          reportType: "OVERVIEW_SUMMARY",
+          reportType,
           startDate: startDate || undefined,
           endDate: endDate || undefined,
         }),
@@ -110,6 +113,25 @@ export function AdminReportsClient() {
 
       <Card>
         <CardContent className="flex flex-col items-end gap-3 p-4 sm:flex-row">
+          <div className="w-full sm:w-56">
+            <label htmlFor="report-type" className="mc-label">
+              Report Type
+            </label>
+            <select
+              id="report-type"
+              value={reportType}
+              onChange={(e) =>
+                setReportType(
+                  e.target.value as "OVERVIEW_SUMMARY" | "COUNSELOR_ACTIVITY" | "BOOKING_TRENDS"
+                )
+              }
+              className="mc-input"
+            >
+              <option value="OVERVIEW_SUMMARY">Overview Summary</option>
+              <option value="COUNSELOR_ACTIVITY">Counselor Activity</option>
+              <option value="BOOKING_TRENDS">Booking Trends</option>
+            </select>
+          </div>
           <div className="w-full sm:w-48">
             <label className="mc-label">Start Date</label>
             <input

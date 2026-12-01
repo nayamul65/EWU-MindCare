@@ -198,3 +198,27 @@ Chronological record of project milestones and maintenance tasks. Never erase pr
   - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
   - `npm.cmd run build`: Executed (`32/32` routes; see `docs/TESTING_REPORT.md`).
 - **Current Status**: Complete (Phase 3 finished; awaiting user approval for next phase).
+
+---
+
+## 2026-12-02 — Phase 4 Admin Completion, Reports, Messaging & Slideshow Verification
+
+- **Feature / Task Name**: Phase 4 — Admin Completion, Reports, Messaging & Notifications Verification
+- **Reason for Change**: Implement `reportType`-specific PDF/CSV exports (with `monthlyTrends` in CSV), add secure admin account provisioning with last-admin protection, verify admin dashboard/messaging/notifications/slideshow, and add automated tests.
+- **Files Created**:
+  - `src/app/api/admin/admins/route.ts` (`GET`, `POST`, `PATCH` admin provisioning and last-active-admin protection)
+  - `src/app/admin/admins/page.tsx` and `src/components/admin/admins-client.tsx` (admin provisioning UI)
+  - `tests/admin-messaging-slideshow.test.ts` (4 integration tests for report types, admin provisioning, unauthorized message access, notification scoping, and slideshow filtering)
+- **Files Modified**:
+  - `src/lib/pdf.ts` (added `reportType` section filtering in `generateSummaryPdf` and `buildCsvForReport` with `monthlyTrends`)
+  - `src/app/api/admin/reports/route.ts` and `src/components/admin/reports-client.tsx` (wired `reportType` selector and CSV/PDF differentiation)
+  - `src/lib/validation.ts` (added `adminCreateAdminSchema`)
+  - `src/app/admin/layout.tsx` and `src/components/layout/dashboard-shell.tsx` (added `Administrators` nav item)
+  - `PROJECT_STATUS.md`, `docs/TESTING_REPORT.md`, `docs/FEATURE_DOCUMENTATION.md`, `docs/API_DOCUMENTATION.md`, `docs/AUTHENTICATION_AND_SECURITY.md`, `docs/DEVELOPMENT_LOG.md`
+- **Dependencies Added / Removed**: None.
+- **Testing Performed**:
+  - `npm.cmd test`: **PASSED** (21/21 tests across 3 test files, 19.30s).
+  - `npm.cmd run lint`: **PASSED** (0 warnings, 0 errors).
+  - `.\node_modules\.bin\tsc.cmd --noEmit`: **PASSED** (exit code 0).
+  - `npm.cmd run build`: Executed (see `docs/TESTING_REPORT.md`).
+- **Current Status**: Complete (Phase 4 finished; awaiting user approval for next phase).

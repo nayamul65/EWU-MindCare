@@ -23,6 +23,7 @@ import {
   X,
   ExternalLink,
   Image as ImageIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { BrandLogo } from "@/components/layout/brand-logo";
 import { cn } from "@/lib/utils";
@@ -42,7 +43,8 @@ export type NavIconName =
   | "counselors"
   | "rules"
   | "reports"
-  | "slideshow";
+  | "slideshow"
+  | "admins";
 
 const iconMap: Record<NavIconName, React.ComponentType<{ className?: string }>> = {
   dashboard: LayoutDashboard,
@@ -59,6 +61,7 @@ const iconMap: Record<NavIconName, React.ComponentType<{ className?: string }>> 
   rules: SlidersHorizontal,
   reports: BarChart3,
   slideshow: ImageIcon,
+  admins: ShieldCheck,
 };
 
 export interface DashboardNavItem {
