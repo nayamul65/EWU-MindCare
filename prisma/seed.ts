@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
+import { assertDemoSeedAllowed, resolveSeedAdminPassword } from "../src/lib/seed-guard";
 
 const prisma = new PrismaClient();
 
@@ -11,6 +12,8 @@ function addDaysAtHour(daysOffset: number, hour: number, minute = 0): Date {
 }
 
 async function main() {
+  assertDemoSeedAllowed();
+  const adminPassword = resolveSeedAdminPassword();
   console.log("Seeding EWU MindCare database...");
 
   // Ensure default scheduling rules exist
@@ -36,7 +39,7 @@ async function main() {
     },
   });
 
-  const adminPasswordHash = await bcrypt.hash("AdminMindCare#2026", 10);
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 10);
   const counselorPasswordHash = await bcrypt.hash("CounselorCare#2026", 10);
   const studentPasswordHash = await bcrypt.hash("StudentCare#2026", 10);
 

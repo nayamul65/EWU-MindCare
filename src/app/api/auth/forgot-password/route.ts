@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { forgotPasswordSchema } from "@/lib/validation";
 import { hashToken } from "@/lib/auth";
 import { logActivity } from "@/lib/activity";
+import { sendPasswordResetEmail } from "@/lib/mail";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const FORGOT_WINDOW_MS = 15 * 60 * 1000;
@@ -56,11 +57,7 @@ export async function POST(request: Request) {
         entityId: user.id,
       });
 
-      if (process.env.NODE_ENV !== "production") {
-        console.info(
-          `[EWU MindCare Dev] Password reset link for ${user.email}: /reset-password?token=${rawToken}`
-        );
-      }
+      await sendPasswordResetEmail(user.email, `/reset-password?token=${rawToken}`);
     }
 
     // Never confirm or deny account existence in response
