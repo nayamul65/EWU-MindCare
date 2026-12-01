@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { sendAppointmentNotificationEmail } from "@/lib/mail";
 
 export async function logActivity(params: {
   actorId?: string | null;
@@ -36,6 +37,36 @@ export async function createNotification(params: {
       link: params.link ?? null,
     },
   });
+
+  // Only send appointment email updates for opted-in students; never fail the main action
+  // and never send emails for anonymous/request threads.
+  if (params.type === "APPOINTMENT") {
+    try {
+      const recipient = await prisma.user.findUnique({
+        where: { id: params.userId },
+        select: {
+          email: true,
+          role: true,
+          isActive: true,
+          studentProfile: { select: { emailNotifications: true } },
+        },
+      });
+      if (
+        recipient &&
+        recipient.isActive &&
+        recipient.role === "STUDENT" &&
+        recipient.studentProfile?.emailNotifications
+      ) {
+        await sendAppointmentNotificationEmail({
+          to: recipient.email,
+          title: params.title,
+          portalPath: params.link || "/student/appointments",
+        });
+      }
+    } catch (error) {
+      console.error("[EWU MindCare Notification Email] Non-fatal dispatch error:", error);
+    }
+  }
 }
 
 export async function getSchedulingRules() {
